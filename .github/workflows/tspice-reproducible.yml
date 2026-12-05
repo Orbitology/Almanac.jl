@@ -50,7 +50,7 @@ jobs:
           echo "TSPICE_SHA=$(grep -oP '^sha=\K[0-9a-f]{64}' test/tspice/cspice/build_cspice.sh)" >> "$GITHUB_ENV"
 
       # the path and the key of the tspice workflow
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/tspice/tspice_c.tar
           key: tspice_c-${{ env.TSPICE_SHA }}
@@ -95,7 +95,7 @@ jobs:
       # the path as the runner gives it (runner.temp, outside the container), on which
       # the version of the cache entry depends; the entry holds the path relative to the
       # workspace, so the archive lands in $RUNNER_TEMP of the container
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/tspice/tspice_c.tar
           key: tspice_c-${{ env.TSPICE_SHA }}

@@ -67,7 +67,7 @@ jobs:
       # restored here and saved right after the build, so that a run whose families or
       # gate fail keeps the archive too (actions/cache saves only after a job that passed)
       - id: archive
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.TSPICE_DIR }}/tspice_c.tar
           key: tspice_c-${{ env.TSPICE_SHA }}
@@ -82,7 +82,7 @@ jobs:
           echo "build $(( $(date +%s) - start )) s" >> "$TSPICE_DIR/durations.txt"
 
       - if: steps.archive.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.TSPICE_DIR }}/tspice_c.tar
           key: tspice_c-${{ env.TSPICE_SHA }}

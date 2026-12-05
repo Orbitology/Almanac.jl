@@ -35,7 +35,7 @@ jobs:
       - name: Kernel directory
         run: echo "ALMANAC_KERNEL_DIR=$RUNNER_TEMP/kernels" >> "$GITHUB_ENV"
       - name: Cache the test kernels
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/kernels
           key: benchmark-kernels-v1
