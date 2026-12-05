@@ -375,10 +375,14 @@ group("12. math: vectors and matrices") do
         @test (vdotg(z, a), vdistg(z, a), vsepg(z, a)) == (vdotg(z.data, a), vdistg(z.data, a), vsepg(z.data, a))
         # Regression: a subnormal norm gave a DomainError of asin (1/norm is Inf).
         @test vsepg([1.0e20], [-1.0e-310]) == Float64(pi)
+        # Regression: unit components by division differed in the last bits from `vsepg_`.
+        a = [0.8728715609439694, 0.218217890235992, 0.43643578047198484]
+        b = [0.8728715609439696, 0.2182178902359924, 0.4364357804719848]
+        @test vsepg(a, b) === CS.vsepg_(a, b)
         # Regression: the dot product of the vectors as given underflows or overflows
         # (CSPICE defect for the first case).
         @test vsepg([1.0e-200, 0, 0], [1.0e-200, 0, 0]) == 0.0
-        @test vsepg([1.0e300, 1.0e200, 0], [1.0e300, -1.0e200, 0]) == vsep([1.0e300, 1.0e200, 0], [1.0e300, -1.0e200, 0])
+        @test vsepg([1.0e300, 1.0e200, 0], [1.0e300, -1.0e200, 0]) ≈ 2.0e-100
         # The accuracy defect of `vsepg_c`: for two directions 1e-9 rad apart it loses
         # half of the digits, and Almanac does not.
         u = [1.0, 0.0, 0.0, 0.0]
