@@ -40,7 +40,7 @@ jobs:
         && (matrix.version == '1.10' && 'ad_enzyme ad_mooncake static'
         || 'ad_enzyme ad_mooncake ad_zygote ad_tracked static') || '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3
         with:
           version: ${{ matrix.version }}
@@ -70,7 +70,7 @@ jobs:
       actions: write
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3
         with:
           version: '1'
@@ -115,7 +115,7 @@ jobs:
       JULIA_NUM_THREADS: 4
       ALMANAC_REQUIRE_KERNELS: 1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3
         with:
           version: '1'
@@ -165,7 +165,7 @@ jobs:
       JULIA_NUM_THREADS: 4
       ALMANAC_REQUIRE_KERNELS: 1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3
         with:
           version: '1.10'

@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # the key of the archive's cache is its SHA-256, which build_cspice.sh checks
       - name: Paths
@@ -85,7 +85,7 @@ jobs:
       - name: Packages
         run: dnf install -y gcc binutils python3 diffutils curl gzip tar zstd findutils
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Paths
         run: |

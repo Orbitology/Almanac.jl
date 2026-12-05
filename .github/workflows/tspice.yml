@@ -44,7 +44,7 @@ jobs:
     # recording 15 to 40 minutes, replay about as long with 4 processes
     timeout-minutes: 300
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # the generator of the wrappers, the C logger, the check of the math functions and
       # the digest of a recording, in a few seconds
