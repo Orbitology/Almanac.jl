@@ -1402,10 +1402,19 @@ function vsepg(v1::AbstractVector, v2::AbstractVector)
     d == 0.0 && return Float64(pi) / 2 - zero(asin(zero(mag1 * mag2)))
     sgn = d > 0.0 ? -1.0 : 1.0
     acc = zero(mag1 * mag2)
-    # Unit components by division, as `unorm_`: the reciprocal of a subnormal norm is Inf
-    @inbounds for i in 1:length(v1)            # invariant: acc is the sum of squares seen
-        t = _m_f(v1[o1 + i]) / mag1 + sgn * (_m_f(v2[o2 + i]) / mag2)
-        acc += t * t
+    # Unit components by the reciprocal, as `vsepg_`; by division where the reciprocal
+    # of a subnormal norm is Inf
+    r1, r2 = 1.0 / mag1, 1.0 / mag2
+    if isfinite(primal(r1)) && isfinite(primal(r2))
+        @inbounds for i in 1:length(v1)        # invariant: acc is the sum of squares seen
+            t = _m_f(v1[o1 + i]) * r1 + sgn * (_m_f(v2[o2 + i]) * r2)
+            acc += t * t
+        end
+    else
+        @inbounds for i in 1:length(v1)        # invariant: acc is the sum of squares seen
+            t = _m_f(v1[o1 + i]) / mag1 + sgn * (_m_f(v2[o2 + i]) / mag2)
+            acc += t * t
+        end
     end
     half = 2.0 * _m_asin(0.5 * sqrt(acc))
     return d > 0.0 ? half : Float64(pi) - half
