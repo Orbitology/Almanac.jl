@@ -14,7 +14,7 @@ calls throw a [`SpiceError`](@ref) when the program runs:
 | [`add_frame!`](@ref), with its function called at a `Float64` epoch or in `sxform`, a state in the frame and [`pxder`](@ref) up to order 3 | works |
 | A higher order of `spkder` or `pxder`, or a `ForwardDiff.Dual` epoch, that reaches one of these functions | `juliac` refuses to build the program |
 | `pxform`, `sxform`, `spkezr` and `spkpos` in a dynamic frame whose definition takes a velocity in another dynamic frame | works |
-| In that frame, `pxder` of order 1 or more, and `spkder` of order 2 or more, or of order 1 or more with an aberration correction | throws `:recursiontoodeep` |
+| In that frame, `pxder` and `spkder` of order 1 or more | throws `:recursiontoodeep` |
 | A call that reaches a body or frame that a module adds with `add_ephemeris!` or `add_frame!` at its top level | throws `:notsupported` |
 
 The `:recursiontoodeep` case occurs only with `--trim`: elsewhere, `pxder` and `spkder` in that frame return the derivatives.

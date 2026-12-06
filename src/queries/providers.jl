@@ -246,10 +246,10 @@ one of them.
 `f` can run on several threads at once, so it must not change shared data. It receives the
 epoch type of the call that reaches it: `Float64`, a `ForwardDiff.Dual` for a dual-number
 epoch, and a [Taylor number](@ref "Epoch types and thread safety") of this package from
-[`spkder`](@ref) for a geometric derivative of order 2 or more or a corrected derivative of
-order 1 or more. On a Taylor number `f` may use arithmetic, powers, `abs`, `sqrt`, `cbrt`,
-`hypot`, `exp`, `log` and their variants (`exp2`, `expm1`, `log10`, ...), and the
-trigonometric (in radians) and hyperbolic functions and their inverses, but no comparison.
+[`spkder`](@ref) for a derivative of order 1 or more. On a Taylor number `f` may use
+arithmetic, powers, `abs`, `sqrt`, `cbrt`, `hypot`, `exp`, `log` and their variants
+(`exp2`, `expm1`, `log10`, ...), and the trigonometric (in radians) and hyperbolic
+functions and their inverses, but no comparison.
 `f` may make calls on `ctx` for other bodies. A call for `body` at an epoch in `[t0, t1]`
 calls `f` again without end, and so ends in a `StackOverflowError`.
 

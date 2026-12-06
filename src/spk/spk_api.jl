@@ -59,6 +59,10 @@ derivatives to order N, for any epoch number type: `rotation_jet` for a plain ep
     return ntuple(k -> map(x -> x[k], d), Val(N + 1))
 end
 
+"True if `ks` holds none of the frames whose `sxform` rate is not the derivative of `rotation_jet`."
+@inline _exact_rates(ks::KernelSet) =
+    isempty(ks.ck) && isempty(ks.dyn) && isempty(ks.switch) && isempty(ks.bodyrot) && isempty(ks.pck)
+
 # A plain epoch wider than Float64 (BigFloat): the rotation at that epoch, and the rate of
 # `sxform` at `Float64(et)`, which CSPICE takes from the CK and dynamic frame data.
 @noinline function _wide_frame_jet(ks::KernelSet, from::Int32, to::Int32, et::Real)
@@ -361,16 +365,27 @@ function spkder(
     ) where {N}
     _check_jet_order(N, "spkder")
     t, e, r, o = body_code(ks, targ), check_epoch(et), frame_id(ks, ref), body_code(ks, obs)
-    jet = spk_jet(ks, t, e, r, o, Val(N))
-    N >= 2 || return jet
-    return _spkder_state(jet, spk_jet(ks, t, e, r, o, Val(1)))
+    return _spkder_geometric(spk_jet, ks, (ks, t, e, r, o), Val(N))
 end
 @_context_forms spkder(targ::NameOrID, et::Real, ref::NameOrID, obs::NameOrID, v::Val)
 
-# Orders 0 and 1 of a geometric jet of order 2 or more replaced by the state of `spkezr`
-# (`state`, the jet of order 1), whose velocity takes the `sxform` rate of the frames.
-@inline _spkder_state(jet::Tuple, state::NTuple{2, Any}) =
-    Base.setindex(Base.setindex(jet, state[1], 1), state[2], 2)
+"""
+    _spkder_geometric(f, ks, args, Val(N)) -> NTuple{N+1,Vec3}
+
+Geometric `spkder` from the jets `f(args..., Val(k))` of `spk_jet` or of a plan. Order 0
+comes from the jet of order 1, the state of `spkezr`; the higher orders come from a jet
+of order 2 or more, which takes the exact rates of the frames.
+"""
+@inline function _spkder_geometric(f::F, ks::KernelSet, args::Tuple, ::Val{N}) where {F, N}
+    N == 0 && return f(args..., Val(0))
+    state = f(args..., Val(1))
+    N == 1 && _exact_rates(ks) && return state
+    return _spkder_exact(f(args..., Val(max(N, 2))), state, Val(N))
+end
+
+# Order 0 of `state` and orders 1 to N of `jet`.
+@inline _spkder_exact(jet::Tuple, state::Tuple, ::Val{1}) = (state[1], jet[2])
+@inline _spkder_exact(jet::Tuple, state::Tuple, ::Val) = Base.setindex(jet, state[1], 1)
 
 """
     spkgeo([ctx,] targ::Integer, et, ref, obs::Integer) -> (state, lt)

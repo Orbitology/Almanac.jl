@@ -226,12 +226,16 @@ group(
             check!(fails, ForwardDiff.value.(j) == r, "frame_jet order 0", name, et)
         end
         @test isempty(fails)
-        # Regression: a Dual epoch and spkder of order 2 took the velocity of the exact jet,
-        # not the sxform rate of spkezr (8 percent off in DT_GSE_INERTIAL).
+        # Regressions in DT_GSE_INERTIAL, whose sxform rate is 8 percent off the derivative:
+        # a Dual epoch took the exact rate as the value of spkezr, and order 1 of spkder
+        # took the sxform rate.
         et = 1.2345e8
         s = spkezr(ctx, "MOON", et, "DT_GSE_INERTIAL", "NONE", "EARTH")[1]
         @test ForwardDiff.value.(spkezr(ctx, "MOON", ForwardDiff.Dual(et, 1.0), "DT_GSE_INERTIAL", "NONE", "EARTH")[1]) == s
-        @test vcat(spkder(ctx, "MOON", et, "DT_GSE_INERTIAL", "EARTH", Val(3))[1:2]...) == s
+        r, v = spkder(ctx, "MOON", et, "DT_GSE_INERTIAL", "EARTH", Val(1))
+        @test r == s[SOneTo(3)]
+        fd = df_fd(t -> spkpos(ctx, "MOON", t, "DT_GSE_INERTIAL", "NONE", "EARTH")[1], et, 1.0)
+        @test isapprox(v, fd; rtol = 1.0e-9)
     end
 
     # With the arithmetic of `zzdynfrm_` (`vhat_`, `dvhat_`, `ducrss_`),

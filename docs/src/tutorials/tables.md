@@ -42,7 +42,7 @@ For a geometric position in an inertial frame from SPK type 2 data, as in the pl
 
 In the other cases (a rotating frame, an aberration correction, other SPK types), the table interpolates, and `maxerr` is its measured error in km. With `tol` (km), the result has `maxerr <= tol` or the call throws a [`SpiceError`](@ref) of kind `:noconvergence`; without `tol`, `maxerr` can be above the default goal where the kernels limit the accuracy. The docstring of [`ephemeris_table`](@ref) gives the goal and the stopping rule.
 
-The velocity of a table is always the derivative of its position, so it can differ from the velocity of `spkezr` with an `LT` correction, or for the SPK types whose velocity is not the derivative of their position ([Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform")).
+The velocity of a table is always the derivative of its position, so it can differ from the velocity of `spkezr` with an `LT` correction, in the frames whose `sxform` rate follows the rates of CSPICE, or for the SPK types whose velocity is not the derivative of their position ([Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform")).
 
 ## Rotation tables
 

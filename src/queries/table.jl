@@ -222,9 +222,10 @@ Return the position (km) and the velocity (km/s) from the ephemeris table `tab` 
 
 The velocity is the derivative of the position polynomial. For SPK data whose
 velocity is the derivative of the position, such as type 2, it is therefore order 1 of
-[`spkder`](@ref) to the accuracy of the table; with an `LT` correction, that differs
-from the velocity of [`spkezr`](@ref). The rules for the epoch, for `@inbounds`, for
-the number types and for an array of epochs are those of [`table_jet`](@ref).
+[`spkder`](@ref) to the accuracy of the table; with an `LT` correction, or in a frame
+whose `sxform` rate follows the rates of CSPICE (the table of [`pxder`](@ref)), that
+differs from the velocity of [`spkezr`](@ref). The rules for the epoch, for `@inbounds`,
+for the number types and for an array of epochs are those of [`table_jet`](@ref).
 
 Throws `SpiceError(:spkinsuffdata)` if an epoch is outside the table.
 """

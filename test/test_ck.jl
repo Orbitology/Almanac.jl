@@ -626,6 +626,19 @@ group(
         end
     end
 
+    # Regression: order 1 was the velocity of `spkezr`, which takes the angular velocity of
+    # the segment (4e-4 relative off the derivative).
+    @apart @testset "spkder in a CK frame: order 1 is the derivative of the position" begin
+        case = CK_CASES[4]
+        et = sct2e(ctx, case.sc, ck_interior_tick(rng, case, ck_tags(case), 2:35))
+        pos(t) = spkpos(ctx, "MOON", t, case.frame, "NONE", "EARTH")[1]
+        h = 0.05
+        fd = (8 .* (pos(et + h) .- pos(et - h)) .- (pos(et + 2h) .- pos(et - 2h))) ./ (12h)
+        r, v = spkder(ctx, "MOON", et, case.frame, "EARTH", Val(1))
+        @test r == spkezr(ctx, "MOON", et, case.frame, "NONE", "EARTH")[1][SOneTo(3)]
+        @test isapprox(v, fd; rtol = 1.0e-9)
+    end
+
     @apart @testset "no allocation, inferred types" begin
         tk = CKFix.ticks_tdb()
         for case in CK_CASES

@@ -107,14 +107,16 @@ group("3. derivatives", Kernels.FULL_SET_FILES...) do
             spkder(ctx, 301, et, SPICE.namfrm("IAU_EARTH"), 399, Val(2))
     end
 
-    @apart @testset "spkder: orders 0 and 1 are the spkezr state" begin
+    # In these frames the `sxform` rate is the derivative of the rotation, so the velocity
+    # of `spkezr` is order 1 to rounding.
+    @apart @testset "spkder: orders 0 and 1 against the spkezr state" begin
         worst = 0.0
         for (targ, obs, ref, _) in state_cases, et in epochs[1:EPOCHS_EXACT]
             state, _ = spkezr(ctx, targ, et, ref, "NONE", obs)
             cstate, _ = SPICE.spkezr(string(targ), et, ref, "NONE", string(obs))
             r, v = spkder(ctx, targ, et, ref, obs, Val(1))
             @test r == state[SOneTo(3)]
-            @test v == state[SVector(4, 5, 6)]
+            @test isapprox(v, state[SVector(4, 5, 6)]; rtol = 1.0e-14)
             (r0,) = spkder(ctx, targ, et, ref, obs, Val(0))
             @test isapprox(r0, r; rtol = 1.0e-14)
             worst = max(worst, der_reldiff(r, cstate[1:3]), der_reldiff(v, cstate[4:6]))
