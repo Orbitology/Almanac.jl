@@ -180,10 +180,15 @@ gives the extrapolation of the nearest interval.
 
 See also [`table_position`](@ref), [`table_state`](@ref).
 """
-Base.@propagate_inbounds function table_jet(tab::EphemerisTable{T}, et::Real, v::Val{N}) where {T, N}
+Base.@propagate_inbounds function table_jet(tab::EphemerisTable, et::Real, v::Val{N}) where {N}
     _check_jet_order(N, "table_jet")
+    @boundscheck _tab_inside(tab.t0, tab.nint * tab.dt, primal(et)) || _throw_table_range()
+    return _table_jet(tab, et, v)
+end
+
+# The evaluation without checks, which the batch methods broadcast
+@inline function _table_jet(tab::EphemerisTable{T}, et::Real, v::Val) where {T}
     t = primal(et)
-    @boundscheck _tab_inside(tab.t0, tab.nint * tab.dt, t) || _throw_table_range()
     i = clamp(unsafe_trunc(Int, (t - tab.t0) / tab.dt), 0, tab.nint - 1)
     radius = tab.dt / 2
     s = (et - (tab.t0 + (2i + 1) * radius)) / radius
@@ -229,16 +234,15 @@ Base.@propagate_inbounds function table_state(tab::EphemerisTable, et::Real)
     return vcat(r, v)
 end
 
-# Batch evaluation: one range check from the extremes, then a broadcast without bounds
-# checks. The table goes in a `Ref`, so `adapt` moves it to the device with the epochs.
-@inline _tab_position_nb(tab, et) = @inbounds table_position(tab, et)
-@inline _tab_state_nb(tab, et) = @inbounds table_state(tab, et)
-@inline _tab_rotation_nb(tab, et) = @inbounds table_rotation(tab, et)
+# Batch evaluation: one range check from the extremes, then a broadcast with no check,
+# also under --check-bounds=yes. The `Ref` lets `adapt` move the table to the device.
+@inline _tab_position_nb(tab, et) = _table_jet(tab, et, Val(0))[1]
+@inline _tab_state_nb(tab, et) = (jet = _table_jet(tab, et, Val(1)); vcat(jet[1], jet[2]))
+@inline _tab_rotation_nb(tab, et) = _table_rotation_jet(tab, et, Val(0))[1]
 struct _TabJetNB{N} end
-@inline (::_TabJetNB{N})(tab, et) where {N} = @inbounds table_jet(tab, et, Val(N))
+@inline (::_TabJetNB{N})(tab, et) where {N} = _table_jet(tab, et, Val(N))
 struct _TabRotJetNB{N} end
-@inline (::_TabRotJetNB{N})(tab, et) where {N} =
-    @inbounds table_rotation_jet(tab, et, Val(N))
+@inline (::_TabRotJetNB{N})(tab, et) where {N} = _table_rotation_jet(tab, et, Val(N))
 
 function _tab_batch(f, tab, ets::AbstractArray)
     if !isempty(ets)
@@ -752,10 +756,14 @@ epoch, for `@inbounds`, for the number types and for an array of epochs are thos
 Throws `SpiceError(:badarg)` unless `N` is an `Int` >= 0, and
 `SpiceError(:spkinsuffdata)` if an epoch is outside [`table_span`](@ref)`(tab)`.
 """
-Base.@propagate_inbounds function table_rotation_jet(tab::RotationTable{T}, et::Real, v::Val{N}) where {T, N}
+Base.@propagate_inbounds function table_rotation_jet(tab::RotationTable, et::Real, v::Val{N}) where {N}
     _check_jet_order(N, "table_rotation_jet")
+    @boundscheck _tab_inside(tab.t0, tab.nint * tab.dt, primal(et)) || _throw_table_range()
+    return _table_rotation_jet(tab, et, v)
+end
+
+@inline function _table_rotation_jet(tab::RotationTable{T}, et::Real, v::Val{N}) where {T, N}
     t = primal(et)
-    @boundscheck _tab_inside(tab.t0, tab.nint * tab.dt, t) || _throw_table_range()
     i = clamp(unsafe_trunc(Int, (t - tab.t0) / tab.dt), 0, tab.nint - 1)
     radius = tab.dt / 2
     s = _tab_arg(T, (et - (tab.t0 + (2i + 1) * radius)) / radius)

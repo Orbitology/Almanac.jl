@@ -176,6 +176,8 @@ jobs:
         run: |
           sed -i -E 's/^(EnzymeCore|Mooncake) = "([0-9.]+)"$/\1 = "=\2"/' Project.toml test/Project.toml
           grep -E '^(EnzymeCore|Mooncake) = ' Project.toml test/Project.toml
+          # JLArrays 0.5 needs KernelAbstractions 0.10, which Mooncake 0.5.1 excludes
+          sed -i '/^JLArrays = /d' test/Project.toml
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
         with:
