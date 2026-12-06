@@ -26,11 +26,11 @@ and at most `maxn` of them, as `zzdynvac_`/`zzdynvad_` (required) and
 `zzdynoac_`/`zzdynoad_` (optional) do. An optional item that is absent gives `nothing`.
 """
 function _dyn_values(pool, id, name, item, ::Type{T}, maxn::Int, required::Bool = true) where {T}
-    r = _dyn_lookup(pool, id, name, item, required)
+    r = _frame_item(pool, id, name, item, required)
     r === nothing && return nothing
     key, v = r
     v isa Vector{T} || _dyn_badtype(key, name, T === String ? "character" : "numeric")
-    length(v) > maxn && _dyn_badsize(key, name, maxn, length(v))
+    length(v) > maxn && _frame_badsize(key, name, maxn, length(v))
     return v
 end
 
@@ -50,8 +50,8 @@ ID, as `zzdynfid_`. Throws `SpiceError(:notranslation)` for a name that is not a
 name and not an integer.
 """
 function _dyn_frameid(ks::KernelSet, id, name, item)
-    key, v = _dyn_lookup(ks.pool, id, name, item, true)
-    length(v) > 1 && _dyn_badsize(key, name, 1, length(v))
+    key, v = _frame_item(ks.pool, id, name, item, true)
+    length(v) > 1 && _frame_badsize(key, name, 1, length(v))
     v isa Vector{Float64} && return _gipool_first(v, key)::Int32
     code = _namfrm(ks, v[1])
     code != 0 && return Int32(code)
@@ -247,7 +247,7 @@ function _dyn_parse_vector(ks::KernelSet, fd::FrameDef, prefix::AbstractString)
         spec = _squeeze(_dyn_char(pool, id, name, prefix * "SPEC"))
         if spec == "RECTANGULAR"
             v = _dyn_values(pool, id, name, prefix * "VECTOR", Float64, 3)
-            length(v) == 3 || _dyn_badsize("FRAME_$(id)_$(prefix)VECTOR", name, 3, length(v))
+            length(v) == 3 || _frame_badsize("FRAME_$(id)_$(prefix)VECTOR", name, 3, length(v))
             dir = SVector{3, Float64}(v)
         elseif spec == "LATITUDINAL" || spec == "RA/DEC"
             f = _dyn_degrees(_dyn_char(pool, id, name, prefix * "UNITS"))
@@ -389,9 +389,9 @@ function _dyn_parse_checked(ks::KernelSet, fd::FrameDef)
         )
     elseif fam == _DYN_EULER
         epoch = _dyn_values(pool, id, name, "EPOCH", Float64, 1)[1]
-        key, a = _dyn_lookup(pool, id, name, "AXES", true)
+        key, a = _frame_item(pool, id, name, "AXES", true)
         a isa Vector{Float64} || _dyn_badtype(key, name, "integer")
-        length(a) == 3 || _dyn_badsize(key, name, 3, length(a))
+        length(a) == 3 || _frame_badsize(key, name, 3, length(a))
         _gipool_first(a, key; room = 3)      # `zzdynvai_`: `gipool_` after the size check
         axes = map(x -> _gipool_value(x)::Int32, (a[1], a[2], a[3]))
         coef = ntuple(i -> copy(_dyn_values(pool, id, name, "ANGLE_$(i)_COEFFS", Float64, 20)), 3)
