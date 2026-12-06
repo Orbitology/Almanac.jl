@@ -1,7 +1,5 @@
-# Writing an EK file, part 1: pages and trees, as the page allocator (`zzekpage.c`) and the
-# B*-tree operations (`zzektr*.c`) of CSPICE, with the layouts of `file.jl`. It follows the
-# C source statement by statement, so the words of a file equal those of CSPICE; a tree page
-# uses `_ekw_Page` with 0-based offsets.
+# Writing an EK file, part 1: pages and trees, as the page allocator (`zzekpage.c`) and
+# B*-tree operations (`zzektr*.c`), statement by statement; `_ekw_Page` offsets are 0-based.
 
 "Data words of a page of type 1 (character), 2 (double), 3 (integer)."
 const _ekw_DSIZE = (_EK_CPSIZE, _EK_DPSIZE, _EK_IPSIZE)
@@ -236,9 +234,8 @@ end
     return nothing
 end
 
-# The first word of a free page holds the link of the free list. The link count of a
-# data page is in its last word and the forward pointer, a page number, in the word
-# before it; in a character page each takes five characters.
+# A free page holds the free-list link in word 1. A data page has the link count in its last
+# word and the forward pointer before it; a character page uses five characters each.
 const _ekw_FIRSTW = (1, 1, 1)
 const _ekw_LNKW = (1020, 128, 256)
 const _ekw_FWDW = (1015, 127, 255)

@@ -1,7 +1,5 @@
-# Derivative rules for automatic differentiation packages other than ForwardDiff; the
-# derivative points are in AGENTS.md ("Automatic differentiation"). For SPK type 3 the
-# derivative of the position is the stored velocity; with a CK, dynamic or switch frame the
-# derivative of a rotation is the exact one.
+# Rules for AD packages other than ForwardDiff (derivative points: AGENTS.md). A position
+# derivative is the stored velocity for SPK type 3, exact for CK, dynamic and switch frames.
 
 """
 Functions on the way from a public call to a derivative point whose results do not
@@ -64,9 +62,8 @@ matrix, or a tuple of a vector and the light time). The epoch can be any real nu
 that the point accepts, so a rule also works when the epoch is a `ForwardDiff.Dual`
 (forward mode over a reverse-mode rule). No allocation.
 """
-# Order 1 of `spk_jet` and `abcorr_jet` at `Val(1)` is the `sxform` rate, which is not the
-# derivative of order 0 in CK and dynamic frames; a jet of order 2 or more is exact, so
-# the derivatives come from one of order at least 2.
+# Order 1 of `spk_jet` and `abcorr_jet` at `Val(1)` is the `sxform` rate, not the derivative
+# of order 0 in CK and dynamic frames; derivatives come from a jet of order 2 or more.
 function _ad_rule(
         ::typeof(spk_jet), ks::KernelSet, targ::Int32, et::Real, ref::Int32,
         obs::Int32, ::Val{N}
@@ -215,10 +212,8 @@ function _ad_frame_rotation(ks::KernelSet, from::Int32, to::Int32, et::T) where 
     return _ad_lift(0, Base.setindex(jet, frame_rotation(ks, from, to, t), 1), et)
 end
 
-# Order 0 of `frame_jet` is `frame_rotation`. Order 1 has the `sxform` rate at the plain
-# epoch as value (the angular velocity of a CK, the blocks of `zzdynfrm_` and `tisbod_`);
-# the partials are the next orders of the exact jet. The other orders are those of
-# `rotation_jet`.
+# Order 0 is `frame_rotation`; order 1 has the plain-epoch `sxform` rate as value (CK
+# angular velocity, `zzdynfrm_`, `tisbod_`) and exact next orders as partials.
 function _ad_frame_jet(
         ks::KernelSet, from::Int32, to::Int32, et::T,
         v::Val{N}

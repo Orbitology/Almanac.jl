@@ -1,7 +1,5 @@
-# Orientation kernels (CK): segments of data types 1 to 6, the segment search, and the
-# CK-based frames (class 3), as `ckrNN` and `ckeNN` of CSPICE on the memory-mapped data,
-# with no state. Discrete choices use `primal`; a `Taylor` clock value gives the derivatives
-# of the rotation.
+# CK types 1 to 6, segment search and CK frames (class 3), as `ckrNN`/`ckeNN` of CSPICE,
+# with no state. Decisions use `primal`; a `Taylor` clock gives derivatives.
 
 # --- searches in a sorted part of the data array ----------------------------------------
 
@@ -1114,11 +1112,8 @@ function _chain_rotation(mode, ks::KernelSet, from::Int32, to::Int32, et::T) whe
     rot = one(Mat3{S})
     tail = rot
     found = true
-    # invariant: nodes[1:len] is the chain from `from` to cur (frames after
-    # nodes[MAX_FRAME_CHAIN - 1] but the last are folded away); rots[k] is the matrix from
-    # `from` to nodes[k]; once len == MAX_FRAME_CHAIN, tail is the matrix that `zzrefch0_`
-    # folds into its last link and multiplies last. The chain ends at a CK frame without a
-    # segment for `et`, as in `zzrefch0_`.
+    # invariant: nodes[1:len] is the chain from `from` to cur, rots[k] the matrix to
+    # nodes[k]; at len == MAX_FRAME_CHAIN, tail is what `zzrefch0_` folds into the last.
     while cur != _J2000_FRAME && cur != to
         links += 1
         links > _FRAME_CHAIN_LIMIT && _chain_too_long(from)

@@ -1,6 +1,5 @@
-# CK writers: `ckopn`, `ckcls` and `ckw01` to `ckw06`, with the input checks of the SPICELIB
-# routine in the same order and data equal bit for bit to those of CSPICE. Quaternions are
-# scalar first; `spk_write.jl` has the frame argument, `ctx` and the error kinds.
+# CK writers `ckopn`, `ckcls`, `ckw01` to `ckw06`: SPICELIB input checks in order, data
+# equal bit for bit to CSPICE. Quaternions are scalar first.
 
 """
     ckopn(path, ifname, ncomch=0) -> DAFHandle
@@ -868,9 +867,8 @@ end
     rate::Real, nints::Integer, starts
 )
 
-# The mini-segments of CK type 6 for `_seg_minis` (see `_SPK19_MINI`). As in SPICELIB, the
-# last epoch of a mini-segment is compared with the start of its interval, so a mini-segment
-# may end before its interval and leave a coverage gap.
+# Mini-segments of CK type 6 for `_seg_minis` (see `_SPK19_MINI`). As in SPICELIB, the last
+# epoch of a mini-segment is compared with its interval start, so a gap can result.
 const _CK06_MINI = (
     pktszs = _CK5_PACKSZ, maxsub = 3, maxdeg = 23, endbound = false,
     kname = "CK type 6", count = "mini-segment", bounds = "mini-segment interval",

@@ -1,7 +1,5 @@
-# Geometry finder, occultations and transits: `gfoclt` and `gfocce`, with `zzgfocin` and
-# `zzgfocst` of `zzgfocu`. As for `gfudb`, there is one call of the step-and-bracket search
-# (`zzgfsolv`) for each interval of the confinement window, with the classification of
-# `occult` for "front" and "back" (`_geo_occ_state`) as the binary state.
+# Geometry finder, occultations and transits: `gfoclt`, `gfocce`, with `zzgfocin`,
+# `zzgfocst`. As for `gfudb`, one `zzgfsolv` search per confinement interval.
 
 "Names of the occultation types, and the code of `_geo_occ_state` that each one accepts (0: any code but 0)."
 const _GF_OCCTYPES = ("ANNULAR" => 2, "ANY" => 0, "PARTIAL" => 1, "FULL" => 3)
@@ -93,9 +91,8 @@ function _gf_occultation(
         )
     )
     corr = _geo_lt_only(Aberration(abcorr))
-    # Radii, frames and bounding spheres, the front target first. CSPICE translates the
-    # surface names of the back target with the ID of the front target; the surfaces
-    # here are those of the back target.
+    # Radii, frames and bounding spheres, the front target first. CSPICE translates the back
+    # target's surface names with the front target's ID; here the back target's own ID.
     fext = _geo_occ_extent(ks, fb, fframe, fb.m.srflst)
     bext = _geo_occ_extent(ks, bb, bframe, bb.m.srflst)
     return _GFOccultation(ks, tols, fb, fext, bb, bext, obs, corr, _GF_OCCTYPES[k].second)

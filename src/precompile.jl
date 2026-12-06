@@ -1,6 +1,5 @@
-# Precompile directives for the common call signatures. No kernel is read here: the
-# directives name argument types only, so the package image holds native code for the
-# first `furnsh` and the first queries without any data file at build time.
+# Precompile directives for the common call signatures. They name argument types only and
+# read no kernel, so the package image holds code for `furnsh` and queries without data.
 
 let
     S, F, I = String, Float64, Int
@@ -144,8 +143,7 @@ let
 end
 
 # A small workload for the time calls: their formatting code calls methods of Base with
-# argument types that only a run finds. The leap seconds are text in this file; no kernel
-# file is read.
+# argument types that only a run finds. The leap seconds are text here.
 let
     ctx = SpiceContext()
     lmpool(

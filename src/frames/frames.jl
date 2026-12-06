@@ -1,6 +1,5 @@
-# Reference frame definitions: the built-in inertial frames of `chgirf.c`, the
-# built-in non-inertial frames of `zzfdat.c`, and the frames that a frame kernel
-# defines in the kernel pool (`framex.c`).
+# Reference frame definitions: built-in inertial frames (`chgirf.c`), built-in non-inertial
+# frames (`zzfdat.c`), and frames that a frame kernel defines in the pool (`framex.c`).
 
 # --- Built-in inertial frames (CHGIRF) ---
 

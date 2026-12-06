@@ -1,6 +1,5 @@
-# Private vector and matrix kernels of `src/math/` (prefix `_m_`): input conversion,
-# 3-vector and 3 by 3 matrix arithmetic in the operation order of SPICELIB, rotations and
-# derivatives of unit vectors. Included early so that every file can use them.
+# Private vector and matrix kernels of `src/math/` (prefix `_m_`): 3-vector and 3 by 3
+# matrix arithmetic in SPICELIB operation order, rotations, unit-vector derivatives.
 
 # --- constants of SPICELIB ---------------------------------------------------------
 
@@ -84,9 +83,8 @@ end
 
 @inline _m_state(p::SVector{3}, v::SVector{3}) = SVector(p[1], p[2], p[3], v[1], v[2], v[3])
 
-# The largest magnitude with the max of each C routine, which drops a NaN in its own way:
-# `max(max(|v1|, |v2|), |v3|)` of f2c (`vnorm_`, `vproj_`, `ucrss_c`), and
-# `MaxAbs(v1, MaxAbs(v2, v3))` of the C wrappers (`vnorm_c`, `vproj_c`, `reclat_c`).
+# The largest magnitude with the max of each C routine, which drops a NaN its own way:
+# `max(max(|v1|, |v2|), |v3|)` in f2c (`vnorm_`), `MaxAbs` in the C wrappers (`vnorm_c`).
 @inline _m_fmax(a, b) = a >= b ? a : b
 @inline _m_maxabs(v::SVector{3}) =
     _m_fmax(_m_fmax(abs(primal(v[1])), abs(primal(v[2]))), abs(primal(v[3])))
@@ -535,9 +533,8 @@ end
 end
 
 # --- coordinates, ellipsoids, lines and planes -----------------------------------------
-#
-# The kernels of `math/coordinates.jl` and `math/ellipsoid.jl` that the DSK files, which
-# come before them, use too.
+# Kernels of `math/coordinates.jl` and `math/ellipsoid.jl` that the DSK files, which come
+# before them, use too.
 
 """
 `(radius, lon, lat)` of `v`. With `scaled` the longitude comes from the components
@@ -775,9 +772,8 @@ end
 "`x` rounded to a whole number, a tie away from zero, as f2c `d_nint`."
 @inline _dnint(x::Float64)::Float64 = x >= 0.0 ? floor(x + 0.5) : -floor(0.5 - x)
 
-# The `min` and `max` macros of f2c, `a <= b ? a : b` and `a >= b ? a : b`, as
-# selections without branches. Unlike `Base.min`, they do not propagate a NaN and keep
-# the first of two equal zeros. Ported code uses them where CSPICE uses the macros.
+# The f2c `min` and `max` macros (`a <= b ? a : b`) as branch-free selections: unlike
+# `Base.min`, they do not propagate a NaN and keep the first of two equal zeros.
 @inline _f2c_min(a::Float64, b::Float64) = ifelse(a <= b, a, b)
 @inline _f2c_max(a::Float64, b::Float64) = ifelse(a >= b, a, b)
 

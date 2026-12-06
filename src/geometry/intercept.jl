@@ -1,7 +1,5 @@
 # Surface intercept of a ray: `sincpt` with `zzsfxcor`, and `srfrec`. The light time is that
-# between the observer and the intercept point; steps, iteration counts and convergence
-# tests are those of `zzsfxcor`. Generic over the epoch number type for an ellipsoid;
-# discrete decisions use `primal`.
+# between the observer and the intercept point; tests are those of `zzsfxcor`.
 
 @noinline _geo_sub_in_method(method) = throw(
     SpiceError(
@@ -119,9 +117,8 @@ function _geo_sfxcor(
         conv = _lt_next(conv, lt, trgepc)
         i += 1
     end
-    # The loop can end, by convergence, after a pass that found no intercept and used
-    # the point of the ray nearest to the target: the ray misses the target (CSPICE
-    # returns the flag of the last pass).
+    # The loop can end by convergence after a pass that found no intercept and used the ray
+    # point nearest to the target: the ray misses (CSPICE returns that pass's flag).
     found || return none
     udir = _m_hat(_m_mxv(xform, j2geom))
     return true, spoint, trgepc, _m_norm(spoint - obspos) * udir

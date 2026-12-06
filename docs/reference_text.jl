@@ -1,7 +1,5 @@
-# Write the reference pages as plain Markdown with each `@docs` entry replaced by its
-# docstring, for a reader review that has no access to the source.
-#
-#     julia --project=docs docs/reference_text.jl <output directory>
+# Writes the reference pages as plain Markdown with each `@docs` entry replaced by its
+# docstring: `julia --project=docs docs/reference_text.jl <output directory>`.
 
 using Almanac, Markdown, REPL
 

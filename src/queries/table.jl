@@ -1,7 +1,5 @@
-# Ephemeris tables: the position of one body relative to another on a fixed interval, as
-# one flat array of Chebyshev coefficients on intervals of equal length. A query needs no
-# kernel set, segment search or chain of bodies, so it suits an optimizer loop and a GPU
-# kernel (the table is `isbits` when its array is; see `ext/AlmanacAdaptExt.jl`).
+# Ephemeris tables: the position of one body relative to another on a fixed interval, as a
+# flat array of Chebyshev coefficients on equal intervals. A query needs no kernel set.
 
 # The sizes agree, `length(coef) == k * ncoef * nint` tested without a product that can
 # wrap, and the span from `t0` to `t0 + nint * dt` is finite.
@@ -115,15 +113,12 @@ the records of the kernels covers whole records, so its span can be wider.
 """
 @inline table_span(tab::EphemerisTable) = (tab.t0, _tab_last(tab.t0, tab.nint * tab.dt))
 
-# A query at `et` is in the table if `0 <= et - t0 <= nint * dt`. The test is on the
-# difference: `dt = (t1 - t0) / nint` (`nint` a power of 2) gives `t1 - t0 == nint * dt`
-# exactly, but `t0 + nint * dt` can round below `t1` when `t1 - t0` is rounded (for
-# example when `t0 < 0 < t1`).
+# A query at `et` is in the table if `0 <= et - t0 <= nint * dt`; the test is on the
+# difference because `t0 + nint * dt` can round below `t1`.
 @inline _tab_inside(t0::Float64, len::Float64, t::Float64) = 0.0 <= t - t0 <= len
 
-# The last epoch `et` with `et - t0 <= len`, the end of the span of a table. `et - t0`
-# rounded is monotonic in `et`, so a bisection on the order of the doubles finds it; near
-# 0 a walk by single ulps could take 1e18 steps.
+# The last epoch `et` with `et - t0 <= len`, the end of the span. `et - t0` rounded is
+# monotonic in `et`, so a bisection on the doubles finds it; a walk by ulps takes too long.
 function _tab_last(t0::Float64, len::Float64)
     @assert len >= 0.0
     stop = t0 + len

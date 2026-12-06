@@ -1,6 +1,5 @@
 # Occultation state of two bodies: `occult`, with `zzgfocin`, `zzgfocst` (`zzgfocu.c`),
-# `zzocced` and `zzasryel`. The decisions are discrete, so the functions take a plain
-# epoch. The ellipsoid and point cases do not allocate.
+# `zzocced`, `zzasryel`. The decisions are discrete, so the epoch is plain.
 
 const _GEO_OCC_POINT = 0x01
 const _GEO_OCC_ELLIPSOID = 0x02

@@ -1,12 +1,8 @@
-# Bodies whose states come from functions of the program (ephemeris providers). A
-# provider enters the load list as a file with one SPK segment of the data type
-# `PROVIDER_DTYPE`, so every call that finds SPK segments (states, corrections, the
-# event searches, tables) uses it, with the priority of a file loaded at that moment.
+# Bodies whose states come from functions of the program (ephemeris providers). A provider
+# enters the load list as a file with one SPK segment of data type `PROVIDER_DTYPE`.
 
-# A provider function is stored as `Any`. `add_ephemeris!` and `add_frame!` make C function
-# pointers for `Float64` epochs from its type `F`, so a `juliac --trim=safe` program works
-# with providers. The pointers are valid in one process: `__init__` empties the tables by
-# `F`, and `_dynamic_call` remakes them.
+# A provider function is stored as `Any`; `add_ephemeris!` and `add_frame!` make C function
+# pointers for `Float64` epochs, valid in one process (`__init__` empties the tables).
 const _PROVIDER_JETS = (
     (Float64, 0), (Float64, 1), (Float64, 2), (Float64, 3),
     (Taylor{1, Float64}, 0), (Taylor{1, Float64}, 1),
@@ -126,8 +122,7 @@ not return six numbers.
 end
 
 # The jet of `provider_jet` with the function `f` of `p`. Where the type of `f` is not
-# inferred, every value is converted to `T` with an assertion, so that the jet has a
-# concrete type.
+# inferred, every value is converted to `T` with an assertion, for a concrete jet type.
 function _provider_jet(p::EphemerisProvider, f::F, et::T, ::Val{N}) where {F, T <: Real, N}
     if N <= 1
         s = f(et)

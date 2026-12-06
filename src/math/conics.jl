@@ -1,7 +1,5 @@
-# Two-body (conic) calls: Stumpff functions, propagation, state to and from osculating
-# elements, and equinoctial elements with secular rates. Elements are in CSPICE order
-# (`rp`, `ecc`, `inc`, `lnode`, `argp`, `m0`, `t0`, `mu`). The propagator is `_prop2b`
-# (`spk/types/conic.jl`); equinoctial states are `_eqn_state` of SPK type 17.
+# Two-body (conic) calls: Stumpff functions, propagation, osculating and equinoctial
+# elements. Elements are in CSPICE order (`rp`, `ecc`, `inc`, `lnode`, `argp`, `m0`, `t0`).
 
 """
     stmp03(x) -> (c0, c1, c2, c3)
@@ -92,10 +90,8 @@ function prop2b(gm::Real, pvinit::AbstractVector, dt::Real)
             "the initial position and velocity are parallel: the motion is not conic"
         )
     )
-    # The input is checked, so `_prop2b` fails only for a long `dt`. The kind is an
-    # argument, not a catch block: AllocCheck counts the `ijl_setjmp` of a catch block on
-    # Windows as an allocation.
-    # At least Float64: a narrower dt (Float32, a Dual of Int) holds the root too coarsely.
+    # The kind is an argument, not a catch block: AllocCheck counts its `ijl_setjmp` on
+    # Windows as an allocation. At least Float64: a narrower dt is too coarse.
     p, v = _prop2b(mu, pos, vel, _m_f(dt) * 1.0, :dtoutofrange)
     return _m_state(p, v)
 end

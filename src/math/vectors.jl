@@ -1,7 +1,5 @@
-# Vector and matrix calls: three-dimensional and general-dimension (`g`) forms, derivatives
-# of vector functions of a state, and frame construction, with the arithmetic of the CSPICE
-# source (the `_c` file where CSPICE has native C code, else the f2c file). Discrete
-# decisions use `primal`. Private helpers have the prefix `_m_`.
+# Vector and matrix calls: 3-dimensional and general-dimension (`g`) forms, derivatives of
+# vector functions of a state, frame construction, with the arithmetic of the CSPICE source.
 
 # --- three-dimensional vectors -----------------------------------------------------
 
@@ -1156,9 +1154,8 @@ function dvsep(s1::AbstractVector, s2::AbstractVector)
 end
 
 # --- general-dimension forms ---------------------------------------------------------
-#
-# A "g" call gives a static result when every array argument is static, and a `Vector`
-# or a `Matrix` that counts from 1 otherwise. The two forms do the same arithmetic.
+# A "g" call gives a static result when every array argument is static, else a `Vector` or a
+# `Matrix` that counts from 1; the two forms do the same arithmetic.
 
 "Elementwise `f` over `v`: a static vector if `v` and every array of `others` are static, a `Vector` otherwise."
 @inline _m_gmap(f::F, v::StaticVector, others::StaticArray...) where {F} = map(f, v)

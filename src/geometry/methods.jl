@@ -1,7 +1,5 @@
-# Geometry, shared part: method strings (`zzprsmet`), the aberration correction without
-# stellar aberration, lookups with the error kinds of the CSPICE geometry calls, and the
-# target shape (`zzsinutl`). Pure functions of the `KernelSet` and the arguments; private
-# names start with `_geo_`, `_Geo` or `_GEO_`.
+# Geometry, shared part: method strings (`zzprsmet`), aberration correction without stellar
+# aberration, lookups with CSPICE error kinds, target shape (`zzsinutl`).
 
 # --- method strings ---------------------------------------------------------------------
 
@@ -82,9 +80,8 @@ end
         subtyp == "NADIR" ? _GEO_NADIR : _GEO_INTERCEPT
     pntdef = 0x00
     trmtyp = 0x00
-    # The parser has accepted the string, so each of these keywords occurs one time at
-    # most, and `zzprsmet` takes a keyword only where it follows a '/'. The legacy
-    # ellipsoid forms return before the keywords are read.
+    # The parser has accepted the string, so each keyword occurs at most once, and
+    # `zzprsmet` takes a keyword only after a '/'. The legacy ellipsoid forms return first.
     legacy = shape === :ellipsoid && (
         sub == _GEO_NEARPOINT || (
             sub == 0x00 &&

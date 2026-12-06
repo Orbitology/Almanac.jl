@@ -1,7 +1,5 @@
-# Binary PCK writer: `pckopn`, `pckw02`, `pck03b`/`pck03a`/`pck03e`, `pckw20`, `pckcls`.
-# A summary holds the coverage (2 doubles) and 5 integers: frame class ID, base frame,
-# data type, first and last address. `pckw02` stores the records of `spkw02`
-# (`_seg_cheb_records`), so the file equals that of CSPICE byte for byte.
+# Binary PCK writer: `pckopn`, `pckw02`, `pck03b`/`pck03a`/`pck03e`, `pckw20`, `pckcls`. A
+# summary has 2 doubles and 5 integers; `pckw02` stores the `spkw02` records.
 
 """
     _pck_irfnum(frame) -> Int

@@ -1,7 +1,5 @@
-# Time strings to ET, a close port of the CSPICE parser: `zztime.c` (tokens and their
-# edits), `tpartv.c` (meaning of each token), `tcheck.c` (range checks) and the public
-# calls of `str2et.c`, `utc2et.c`, `tparse.c` and `tpictr.c`. The code keeps the structure
-# and the fixed sizes of the C source (64 tokens, 320-character picture, 12-character key).
+# Time strings to ET, a close port of the CSPICE parser: `zztime.c`, `tpartv.c`, `tcheck.c`,
+# `str2et.c`, `utc2et.c`, `tparse.c`, `tpictr.c`, with the fixed sizes of the C source.
 
 # --- Tables ---
 
@@ -1317,10 +1315,8 @@ end
 
 # --- Public calls: STR2ET, UTC2ET, TPARSE, TPICTR ---
 
-# The kinds of CSPICE: for `str2et`, UNPARSEDTIME for a string that does not parse,
-# BADTIMESTRING for a component out of range, TIMECONFLICT and TIMEZONEERROR; for
-# `utc2et`, INVALIDTIMESTRING for every reason. `tparse_c` and `tpictr_c` return the
-# message without an error; here they throw the kinds of `str2et`.
+# CSPICE kinds: `str2et` gives UNPARSEDTIME, BADTIMESTRING, TIMECONFLICT or TIMEZONEERROR,
+# `utc2et` INVALIDTIMESTRING; `tparse_c`, `tpictr_c` throw the `str2et` kinds here.
 @noinline _badtime(s, why, kind::Symbol) =
     throw(SpiceError(kind, "cannot convert the time string '$s': $why"))
 

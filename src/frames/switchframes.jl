@@ -1,7 +1,5 @@
-# Switch frames (frame class 6): a frame that is aligned with the first of a list of
-# base frames that has data at the request time, as `zzswffet_` and `zzswfxfm_` of
-# CSPICE. The definition is parsed once when the snapshot is built (`_sw_parse`); the
-# selection reads the parsed `SwitchFrame` only and does not allocate.
+# Switch frames (class 6): a frame aligned with the first base frame of a list that has data
+# at the request time (`zzswffet_`, `zzswfxfm_`). Parsed once with the snapshot.
 
 """
     _sw_times(ks, key, defs) -> Vector{Float64}

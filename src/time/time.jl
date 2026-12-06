@@ -1,7 +1,5 @@
-# Time conversions, numeric part: leap seconds, ET - UTC (`deltet.c`), the uniform time
-# scales (`unitim.c`), the time vectors (`ttrans.c`), the Julian and Gregorian
-# calendars (`jul2gr.c`) and the constants. `timeparse.jl` has the strings to ET and
-# `timeout.jl` the ET to strings.
+# Time conversions, numeric part: leap seconds, ET - UTC (`deltet.c`), uniform scales
+# (`unitim.c`), time vectors (`ttrans.c`), calendars (`jul2gr.c`).
 
 const _HALFD = 43200.0        # `_SPD` and `_JD2000` are in math/kernels.jl
 
@@ -729,9 +727,8 @@ const TVec = NTuple{7, Float64}
 
 @inline _tvec(x::Vararg{Real, N}) where {N} = ntuple(i -> i <= N ? Float64(x[i]) : 0.0, Val(7))
 
-# CSPICE `ttrans` keeps day numbers in 32-bit integers and lets them wrap, so that a day
-# number outside them gives a wrong epoch. `_tt_cint` and `_tt_day32` throw
-# for such a day number instead.
+# CSPICE `ttrans` keeps day numbers in 32-bit integers and lets them wrap, so a day number
+# outside them gives a wrong epoch; `_tt_cint` and `_tt_day32` throw instead.
 function _tt_cint(x::Float64)::Int
     (-2.147483649e9 < x < 2.147483648e9) || _tt_range_error(x)
     return _cint(x)

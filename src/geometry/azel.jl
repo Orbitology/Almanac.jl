@@ -45,9 +45,8 @@ See also [`dazldr`](@ref), [`azlcpo`](@ref).
 - [NAIF documentation of `recazl_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/recazl_c.html)
 """
 function recazl(rectan::AbstractVector, azccw::Bool, elplsz::Bool)
-    # `recazl_` calls the Fortran `recrad_` and `reclat_`, whose longitude is the
-    # arc tangent of the coordinates as they are (`reclat_c`, and so `recrad_c`, scale
-    # them first).
+    # `recazl_` calls the Fortran `recrad_` and `reclat_`, whose longitude is the arc
+    # tangent of the unscaled coordinates (`reclat_c`, and so `recrad_c`, scale them first).
     range, az, el = _m_reclat(_m_v3(rectan), false)
     primal(az) < 0.0 && (az += _TWOPI)
     if !azccw && primal(az) > 0.0

@@ -1,7 +1,5 @@
-# Geometry finder, coordinates of a surface point: `SUB-OBSERVER POINT` and `SURFACE
-# INTERCEPT POINT`, `gfsubc` and `gfsntc`. "Is decreasing" uses the state of CSPICE
-# (`zzgfssob`, `zzgfssin`), not the exact derivative, so the brackets match. Only the
-# reference ellipsoid is accepted (`:notsupported` otherwise).
+# Geometry finder, surface point coordinates: `gfsubc`, `gfsntc`. "Is decreasing" uses the
+# CSPICE state (`zzgfssob`, `zzgfssin`), not the exact derivative.
 
 """
 Apply the inverse of the state transformation with the blocks `R` and `dR` to the state

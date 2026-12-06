@@ -1,6 +1,5 @@
-# ET to time strings: ports of `dpstr.c`, `zzvstrng.c`, `dpstrf.c` and `dpfmt.c` (the
-# number formats of CSPICE, with their two-step rounding), `scanit.c` (the picture
-# scanner), `timout.c`, `et2utc.c` and `etcal.c`.
+# ET to time strings: ports of `dpstr.c`, `zzvstrng.c`, `dpstrf.c`, `dpfmt.c` (CSPICE number
+# formats, two-step rounding), `scanit.c`, `timout.c`, `et2utc.c` and `etcal.c`.
 
 # --- Numbers to strings ---
 
@@ -504,8 +503,7 @@ function timout(
     )
     l = _lsk_constants(ks, :missingtimeinfo)
     isfinite(primal(et)) || _timout_nonfinite(primal(et))
-    # The picture, left justified, with one blank after it: the blank closes the last
-    # numeric component.
+    # The picture, left justified, with one blank that closes the last numeric component.
     # The buffers are on the stack: every function that takes one is inlined.
     pic = strip(pictur, ' ')
     nb = length(pic) <= 255 ? ncodeunits(pic) : nextind(pic, 0, 256) - 1
@@ -662,10 +660,8 @@ function timout(
         len = fin[i] - beg[i] + 1
         text = _Span(buf, beg[i], len)
         if type != _TC_PLACE && making && (type != _TC_POINT || have[_TC_POINT])
-            # The component is complete: truncate it to its decimals and write it. The
-            # value is moved one eighth of the last place below the cut so that the
-            # rounding of `dpfmt` gives the truncated digits.
-            # At et = ±floatmax() the arithmetic of CSPICE overflows to NaN.
+            # Truncate: move the value 1/8 place below the cut (`dpfmt` rounds down).
+            # At et = ±floatmax() the CSPICE arithmetic overflows to NaN.
             isfinite(value) || _timout_nonfinite(primal(et))
             trncat = clamp(width - _to_format(numtyp)[2] - 1, 0, 14)
             frac = value - trunc(value)

@@ -9,9 +9,8 @@ using EnzymeCore.EnzymeRules: FwdConfig, RevConfig, AugmentedReturn, needs_prima
     needs_shadow, width
 using LinearAlgebra: dot
 
-# Forward and reverse rules of Enzyme for the derivative points of `src/ad.jl`. Only the
-# epoch is active. A `Dual` epoch in forward mode takes its derivative from the ForwardDiff
-# extension.
+# Enzyme forward and reverse rules for the derivative points of `src/ad.jl`; only the epoch
+# is active. A `Dual` epoch in forward mode uses the ForwardDiff extension.
 
 # Dot product of a result cotangent with the derivative `dy`, over the whole structure.
 _edot(a::Tuple, d::Tuple) = sum(map(_edot, a, d))

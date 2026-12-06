@@ -1,6 +1,5 @@
-# Surface names and codes (`srfc2s`, `srfs2c`, `srfcss`, `srfscc`), computation method
-# strings, and `latsrf` and `srfnrm`. The name map comes from NAIF_SURFACE_NAME,
-# NAIF_SURFACE_CODE and NAIF_SURFACE_BODY in the `KernelSet` at each query, with no cache.
+# Surface names and codes (`srfc2s`, `srfs2c`, `srfcss`, `srfscc`), method strings,
+# `latsrf`, `srfnrm`. The name map comes from the NAIF_SURFACE_* pool variables, uncached.
 
 const _DSK_SRF_VARS = ("NAIF_SURFACE_NAME", "NAIF_SURFACE_CODE", "NAIF_SURFACE_BODY")
 const _DSK_MXNSRF = 2000                  # largest number of surface name assignments

@@ -1,7 +1,5 @@
-# Public EK calls: direct access through an owned handle (`ekopr`, `eknseg`, `ekrcec`, ...)
-# and calls on loaded EK data (`ekntab`, `ekfind`, `ekgc`, ...). The loaded EK data belong
-# to the `KernelSet`, and `ekfind` returns an `EKResult` that the fetch calls take first, in
-# place of the saved variables of CSPICE.
+# Public EK calls: direct access through an owned handle (`ekopr`, `eknseg`, ...) and calls
+# on loaded EK data (`ekntab`, `ekfind`, ...); an `EKResult` replaces saved variables.
 
 # --- Direct access through a handle ---
 

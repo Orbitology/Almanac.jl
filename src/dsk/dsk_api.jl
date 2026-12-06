@@ -1,7 +1,5 @@
-# The public DSK calls: tolerances, items of a type 2 segment, the ray-surface intercept
-# and the plate utilities. A segment is a `DASHandle` with a `DLADescr` (the file form, as
-# in CSPICE) or a `DSKSegment` (the loaded form, which `dskxsi` returns) with a
-# `KernelSet`, a `SpiceContext` or the default context.
+# Public DSK calls: tolerances, type 2 segment items, ray-surface intercept, plate
+# utilities. A segment is a `DASHandle` with a `DLADescr`, or a loaded `DSKSegment`.
 
 # --- Tolerances ---
 

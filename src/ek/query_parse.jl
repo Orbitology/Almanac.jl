@@ -1,7 +1,5 @@
-# The query parser of the EK subsystem: the part of `ekfind_c` that runs before the search,
-# and `ekpsel_c`, in the six steps of CSPICE (`zzekscan` to `zzeksemc`). The encoded query
-# keeps the layout of CSPICE (`_EKQEnc`), which fixes the limits and the item order;
-# differences are listed at `_ek_encode_query`.
+# EK query parser: the part of `ekfind_c` before the search, and `ekpsel_c`, in the six
+# steps of CSPICE (`zzekscan` to `zzeksemc`). `_EKQEnc` has the CSPICE layout.
 
 # --- Limits and codes ---
 
@@ -225,10 +223,8 @@ function _ek_qini()
     )
 end
 
-# The f2c functions index the cell from its control area: C element `k` is cell element
-# `k - 5`, and the accessors below keep the C indices. An element past the cardinality
-# reads as 0 (CSPICE reads memory that it never set, after its read of one token past a
-# WHERE clause that ends with NOT, zzeknrml.c line 1426; see `tokat` in `_ek_qnrml!`).
+# C element `k` of an f2c cell is cell element `k - 5`; accessors keep C indices. An element
+# past the cardinality reads as 0, as CSPICE reads unset memory (zzeknrml.c:1426).
 @inline _ek_qget(q::_EKQEnc, k::Int) = k - 5 <= length(q.i) ? Int(@inbounds q.i[k - 5]) : 0
 @inline _ek_qput!(q::_EKQEnc, k::Int, v::Integer) = (@inbounds q.i[k - 5] = Int32(v); nothing)
 
@@ -1235,9 +1231,8 @@ function _ek_qnrml!(q::_EKQEnc, qb::AbstractVector{UInt8}, tk::_EKQTokens)
                     retcnd = 1
                     state = 0
                 elseif c2 == _EKQ_MEXPR
-                    # De Morgan: the negation of a disjunction of conjunctions is the
-                    # product over the conjunctions of the disjunction of their negated
-                    # relations. Start with the first conjunction, one relation each.
+                    # De Morgan: the negation is the product over the conjunctions of the
+                    # disjunction of their negated relations.
                     djnode = mtexpr[second]
                     cjnode = djptrs[djnode]
                     tl = 0
@@ -1353,9 +1348,8 @@ function _ek_qnrml!(q::_EKQEnc, qb::AbstractVector{UInt8}, tk::_EKQTokens)
         end
     end
 
-    # Write the constraints, conjunction after conjunction, then the sizes. CSPICE counts
-    # the conjunctions in an array of 1000 elements and goes on after a full cell, so it
-    # stops the program at conjunction 1001.
+    # Write the constraints by conjunction, then the sizes. CSPICE counts conjunctions in
+    # 1000 elements and goes on after a full cell, so it stops at conjunction 1001.
     nconj = 0
     djnode = mtexpr[first]
     while djnode > 0

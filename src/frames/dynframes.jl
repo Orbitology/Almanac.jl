@@ -1,7 +1,5 @@
 # Dynamic frames (class 5): the families of `zzdynfrm.c` and `zzdynrot.c`, parsed once with
-# the snapshot. `_CKExact()` is the rotation of `pxform`; `_CKState()` is the state
-# transformation of `zzdynfrm_` with the derivative block of `sxform`. A frame is evaluated
-# with `ks.inner`; the innermost throws `:recursiontoodeep`.
+# the snapshot. `_CKExact()` is the `pxform` rotation, `_CKState()` the `zzdynfrm_` state.
 
 "Family codes of `DynFrame.family`."
 const _DYN_MEAN_EQ = Int8(1)
@@ -795,10 +793,8 @@ function _dyn_ofdate(mode::_CKExact, ks::KernelSet, def::DynFrame, et::T) where 
     return _m_mxm(_dyn_xf(mode, ks, _J2000_FRAME, def.base, et), x)
 end
 
-# State mode, as `zzdynfrm_`: the state transformations of `zzeprc76_`, `zzenut80_` and of
-# the obliquity rotation come from the angles and their analytic rates by `eul2xf_`, with
-# products `mxmg_` (`_sx_mxm`) and inverse `invstm_` (the transpose of each block). The
-# derivative of the `Taylor` evaluation is the same function, rounded otherwise.
+# State mode, as `zzdynfrm_`: `eul2xf_` of angles and analytic rates, products `mxmg_`
+# (`_sx_mxm`), inverse `invstm_` (block transpose); a `Taylor` derivative rounds otherwise.
 function _dyn_ofdate(mode::_CKState, ks::KernelSet, def::DynFrame, et::Float64)
     m = _dyn_prec_state(et)
     if def.family == _DYN_TRUE_EQ
@@ -1169,9 +1165,8 @@ end
 @inline _dyn_euler_matrix(a1::S, a2::S, a3::S, axes::NTuple{3, Int32}) where {S <: Real} =
     _m_eul2m_unchecked(a1, a2, a3, axes[1], axes[2], axes[3])
 
-# State mode: the angles and their rates (the Horner scheme of a `Taylor` epoch is the
-# arithmetic of `polyds_`) go to `eul2xf_`, as in `zzdynfrm_`; the derivative of the
-# `Taylor` product of the three rotations rounds otherwise.
+# State mode: angles and rates (Horner scheme of a `Taylor` epoch, as `polyds_`) go to
+# `eul2xf_`, as in `zzdynfrm_`; the `Taylor` product of rotations rounds otherwise.
 @inline function _dyn_euler_matrix(
         a1::Taylor{1, Float64}, a2::Taylor{1, Float64}, a3::Taylor{1, Float64},
         axes::NTuple{3, Int32}
@@ -1232,10 +1227,8 @@ function _dyn_eval(mode, ks::KernelSet, def::DynFrame, et::T) where {T <: Real}
     return _dyn_inert(mode, ks, def, et, x)::Mat3{S}
 end
 
-# --- The recursion barrier --- Dynamic frames can call each other, and the compiler sees a
-# cycle in which the number types nest without limit, so inference gives up even for kernels
-# without dynamic frames. The call from `_dyn_frame_step` to `_dyn_eval` goes through a
-# typed C function pointer per mode and number type.
+# --- The recursion barrier --- Dynamic frames call each other with unbounded type nesting,
+# so inference gives up; `_dyn_frame_step` calls `_dyn_eval` through a typed C pointer.
 
 """
     _PointerTable{V}
@@ -1251,10 +1244,8 @@ mutable struct _PointerTable{V}
 end
 _PointerTable{V}() where {V} = _PointerTable{V}(IdDict{Any, V}(), ReentrantLock())
 
-# An absent entry reads as null pointers, not as `nothing`: Enzyme 0.13.47 on Julia 1.10
-# fails to compile a function that holds a `Union{Nothing, NTuple{N, Ptr{Cvoid}}}`
-# (`_provider_pointers_slow`), and Enzyme compiles every function that the derivative
-# points can call.
+# An absent entry reads as null pointers, not `nothing`: Enzyme 0.13.47 on Julia 1.10 fails
+# on a `Union{Nothing, NTuple{N, Ptr{Cvoid}}}` in any function the derivative points call.
 _pointers_none(::Type{Ptr{Cvoid}}) = C_NULL
 _pointers_none(::Type{NTuple{N, Ptr{Cvoid}}}) where {N} = ntuple(_ -> C_NULL, Val(N))
 _pointers_found(p::Ptr{Cvoid}) = p != C_NULL
@@ -1331,10 +1322,8 @@ _dyn_cfunction(::Type{Tuple{_CKState, Float64}}) = @cfunction(
     Mat3{Taylor{1, Float64}}, (Ref{DynLevel{KernelSet}}, Ref{DynFrame}, Float64)
 )
 
-# The pointer of every number type that can reach the barrier is compiled ahead of time for
-# `juliac --trim`. Type inference gives up at the third nesting of `Taylor`, so the pointer
-# for a type nested twice or more is made by `_dynamic_call`; with `--trim` it cannot be
-# made, and `_dyn_call` throws `SpiceError(:recursiontoodeep)`.
+# Pointers of every number type that reaches the barrier are compiled for `juliac --trim`;
+# types nested three `Taylor` deep use `_dynamic_call`, which `--trim` cannot make.
 _taylor_depth(::Type{Taylor{N, S}}) where {N, S} = 1 + _taylor_depth(S)
 _taylor_depth(::Type) = 0
 _dyn_deep(::Type{Tuple{M, T}}) where {M, T} = _taylor_depth(T) > 1

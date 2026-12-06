@@ -7,9 +7,8 @@ using ChainRulesCore: AbstractZero, AbstractThunk, NoTangent, Tangent, unthunk, 
 using LinearAlgebra: dot
 using StaticArrays: StaticArray
 
-# Forward and reverse rules for the derivative points of `src/ad.jl`, for Zygote,
-# Diffractor, Mooncake and other readers of ChainRulesCore rules. A `ForwardDiff.Dual`
-# epoch takes its derivative from the ForwardDiff extension.
+# Forward and reverse rules for the derivative points of `src/ad.jl` (Zygote, Diffractor,
+# Mooncake); a `ForwardDiff.Dual` epoch uses the ForwardDiff extension.
 
 # Cotangent of a value times its derivative, summed over the whole structure.
 _cdot(::AbstractZero, ::Any) = false

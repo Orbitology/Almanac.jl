@@ -1,8 +1,5 @@
-# The DSK type 2 writer: `dskopn`, `dskmi2`, `dskrb2`, `dskw02` and `dskcls`. The spatial
-# index has the layout of CSPICE: `spaixd` holds the vertex bounds (1:6), the voxel grid
-# origin (7:9) and the voxel size (10); `spaixi` holds the grid extents (1:3), the coarse
-# voxel scale (4), the sizes of the voxel-plate pointer array (5), voxel-plate list (6) and
-# vertex-plate list (7), the coarse grid (8:100007), then the pointers and lists in order.
+# DSK type 2 writer: `dskopn`, `dskmi2`, `dskrb2`, `dskw02`, `dskcls`. The spatial index has
+# the CSPICE layout: `spaixd` (bounds, voxel origin, size), `spaixi` (extents, lists).
 
 const _DSK_IXIFIX = _DSK_MAXCGR + 7       # size of the fixed part of the integer index
 
@@ -800,8 +797,7 @@ function dskw02(
     pvtxpt = pvoxpl + voxnpl
     pvtxpl = pvtxpt + nv
     # every integer fits in 32 bits before the first word is written, so an error leaves no
-    # partial segment; `dlabns` checks the handle (`dassih`) after the input checks, as in
-    # SPICELIB
+    # partial segment; `dlabns` checks the handle after the input checks, as SPICELIB
     _das_check_int32("dskw02", (voxnpt, voxnpl, vtxnpl))
     for (p, n) in ((pvoxpt, voxnpt), (pvoxpl, voxnpl), (pvtxpt, nv), (pvtxpl, vtxnpl), (ix0 + 7, ncgr))
         _das_check_int32("dskw02", view(spaixi, (p + 1):(p + n)))

@@ -1,7 +1,5 @@
-# Writing an EK file, part 3: the public calls (`ekopn`, `ekopw`, `ekbseg`, `ekappr`,
-# `ekinsr`, `ekdelr`, `ekac*`, `ekuc*` and the fast writers `ekifld` to `ekffld`); `ekcls`
-# is in `api.jl`. Numbers start at 1, as in the Fortran interface. The backup of changed
-# records (`ekshdw`, `zzekrbck`) is not ported: `ekshdw` returns false in CSPICE.
+# Writing an EK file, part 3: public calls (`ekopn`, `ekbseg`, `ekappr`, `ekinsr`, `ekdelr`,
+# `ekac*`, `ekuc*`, `ekifld`..`ekffld`); `ekcls` is in `api.jl`. `ekshdw` is not ported.
 
 # --- Opening a file for write ---
 
@@ -643,9 +641,8 @@ function ekdelr(h::DASHandle, segno::Integer, recno::Integer)
         dscbas = mbase + _EK_SDSCSZ + (i - 1) * _EK_CDSCSZ
         _ekw_de(h, segdsc, h.ints[(dscbas + 1):(dscbas + _EK_CDSCSZ)], recptr)
     end
-    # A record page of the fast writers has no links: CSPICE frees it with the first
-    # record that is deleted, and so loses the other records of the page. Here such a
-    # page stays in the segment.
+    # A record page of the fast writers has no links: CSPICE frees it with the first deleted
+    # record and loses the others; here the page stays in the segment.
     fastrec = _ekw_fast_record(h, recptr)
     p, _ = _ek_pgpg(3, recptr + 1)
     fastrec || _ekw_unlink(h, segdsc, 3, p)

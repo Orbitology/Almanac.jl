@@ -1,6 +1,5 @@
-# Windows: sets of disjoint closed intervals of the real line, as the `wn*` routines of
-# CSPICE define them. A window is a plain Julia object; there is no SPICE cell and no
-# size limit, so the error SPICE(WINDOWEXCESS) cannot occur.
+# Windows: sets of disjoint closed intervals, as the `wn*` routines of CSPICE. A window is a
+# plain Julia object with no cell and no size limit, so SPICE(WINDOWEXCESS) cannot occur.
 
 """
     Window()
