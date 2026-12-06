@@ -691,7 +691,7 @@ meaning in every `spkwNN` writer.
   those of x, then of y, then of z. The number of records `n` and the degree `polydg`
   follow from its shape.
 
-A table such as `cdata` is a vector of vectors (the form of SPICE.jl) or a matrix with one
+A table such as `cdata` is a vector of vectors or a matrix with one
 record in each column. A table of states or of packets, whose record length the data type
 fixes, can also be a flat vector; `cdata` cannot. The record count that CSPICE takes as an
 argument is not an argument here: it follows from the input.
@@ -962,6 +962,25 @@ Throws `SpiceError`:
 - `:coveragegap` unless [`first`, `last`] is inside [`epoch1`, `epoch1 + (n - 1) * step`],
   with the tolerance `1e-13 * max(abs(first), abs(last))`.
 
+# Examples
+A body that moves along x at 1 km/s, from three states 1 s apart:
+```jldoctest
+julia> h = spkops();
+
+julia> states = [[7000.0 + k, 0, 0, 1.0, 0, 0] for k in 0:2];
+
+julia> spkw08(h, -1000, 399, "J2000", 0.0, 2.0, "line", 1, states, 0.0, 1.0)
+
+julia> ctx = SpiceContext();
+
+julia> furnsh(ctx, h; name = "line");
+
+julia> spkpos(ctx, -1000, 1.5, "J2000", "NONE", 399)[1] ≈ [7001.5, 0.0, 0.0]
+true
+
+julia> spkcls(h)
+```
+
 # References
 
 - [NAIF documentation of `spkw08_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/spkw08_c.html)
@@ -1143,7 +1162,7 @@ end
     segid::AbstractString, degree::Integer, states, epochs
 )
 
-"Subtype code of an SPK type 18 segment from the code or the SPICE.jl symbol `:S18TP0`, `:S18TP1`."
+"Subtype code of an SPK type 18 segment from the code or the symbol `:S18TP0`, `:S18TP1`."
 _spk18_subtype(s::Integer) = Int(s)
 _spk18_subtype(s::Symbol) = s === :S18TP0 ? 0 : s === :S18TP1 ? 1 : -1
 

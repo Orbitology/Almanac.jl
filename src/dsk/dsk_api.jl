@@ -642,7 +642,7 @@ vector `ids`, as
 throws leaves `ids` unchanged. Throws the errors of [`dskobj`](@ref).
 
 !!! warning "Difference from CSPICE"
-    The vector comes first, as in SPICE.jl; CSPICE has the cell last.
+    The vector comes first; CSPICE has the cell last.
 
 # References
 
@@ -680,7 +680,7 @@ file `path` into the vector `ids`, as
 `ids` is used as a set, as in [`dskobj!`](@ref). Throws the errors of [`dskobj`](@ref).
 
 !!! warning "Difference from CSPICE"
-    The vector comes first, as in SPICE.jl; CSPICE has the cell last.
+    The vector comes first; CSPICE has the cell last.
 
 # References
 

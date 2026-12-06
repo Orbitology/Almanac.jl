@@ -192,8 +192,8 @@ meaning in every `ckwNN` writer. [`ckw06`](@ref) names the coverage `first`, `la
 - `avvs`: for each record, the angular velocity of the frame of `inst` relative to
   `ref`, in `ref` (rad/s); or `nothing`.
 
-The number of records is `length(sclkdp)`. A table such as `quats` is a vector of vectors
-(the form of SPICE.jl), a matrix with one record in each column, or a flat vector.
+The number of records is `length(sclkdp)`. A table such as `quats` is a vector of
+vectors, a matrix with one record in each column, or a flat vector.
 
 The segment has angular velocity if `avvs` holds one vector for each record, and none if
 `avvs` is `nothing`; this takes the place of the `avflag` argument of CSPICE. Another
@@ -383,7 +383,7 @@ end
 Write a CK segment of type 3 (pointing with linear interpolation inside intervals), as
 `ckw03_c`.
 
-`sclkdp` holds the times of the `nrec` records (encoded spacecraft clock ticks), `quats`
+`sclkdp` holds the times of the records (encoded spacecraft clock ticks), `quats`
 their quaternions and `starts` the start times of the interpolation intervals. Inside
 an interval the pointing is interpolated between adjacent records; between the last
 record of an interval and the start of the next there is none. `avvs` is as for

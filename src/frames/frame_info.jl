@@ -598,7 +598,7 @@ into the vector `ids`, as
 read from disk and need not be loaded.
 
 !!! warning "Difference from CSPICE"
-    The vector comes first, as in SPICE.jl; CSPICE has the cell last.
+    The vector comes first; CSPICE has the cell last.
 
 Throws the errors of [`pckfrm`](@ref).
 
@@ -644,7 +644,7 @@ The result is the union of the old content of `cover` with the new intervals. Se
 [`pckcov`](@ref) for the intervals and the errors.
 
 !!! warning "Difference from CSPICE"
-    The window comes first, as in SPICE.jl; CSPICE has the cell last.
+    The window comes first; CSPICE has the cell last.
 
 # References
 

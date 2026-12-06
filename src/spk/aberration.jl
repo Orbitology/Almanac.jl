@@ -1013,6 +1013,25 @@ Throws `SpiceError(:emptystring)` if `dir` is empty, `SpiceError(:baddirection)`
 `dir` does not begin with `"->"` or `"<-"`, `SpiceError(:badarg)` if `etobs` is not
 finite (CSPICE does not check this), and the SPK errors of [`spkgeo`](@ref).
 
+# Examples
+A body at rest one light second from the solar system barycenter (ID 0):
+```jldoctest
+julia> h = spkops();
+
+julia> x = [clight(), 0, 0, 0, 0, 0];
+
+julia> spkw09(h, -1000, 0, "J2000", -10.0, 10.0, "fixed", 1, [x, x], [-10.0, 10.0])
+
+julia> ctx = SpiceContext();
+
+julia> furnsh(ctx, h; name = "fixed");
+
+julia> ettarg, elapsd = ltime(ctx, 0.0, 0, "->", -1000);
+
+julia> ettarg ≈ 1.0 && elapsd ≈ 1.0
+true
+```
+
 # References
 
 - [NAIF documentation of `ltime_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/ltime_c.html)

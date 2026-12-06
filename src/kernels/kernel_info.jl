@@ -10,7 +10,7 @@ const CSPICE_VERSION = "CSPICE_N0067"
 Return the version string of the toolkit, as
 `tkvrsn_c`.
 
-Letter case of `item` is ignored, and the symbol `:TOOLKIT` is accepted as in SPICE.jl.
+Letter case of `item` is ignored, and the symbol `:TOOLKIT` is also accepted.
 Any other item gives `"No version found."`, as in CSPICE, and an empty one throws
 `SpiceError(:emptystring)`.
 
@@ -113,7 +113,7 @@ after the `PATH_SYMBOLS` substitution. `filtyp` is one of the type words of `kto
 and `source` is the meta-kernel that loaded the file, or `""`.
 
 !!! warning "Difference from CSPICE"
-    `which` counts from 1, as in SPICE.jl; CSPICE counts from 0. `handle` is always 0,
+    `which` counts from 1; CSPICE counts from 0. `handle` is always 0,
     because a loaded kernel has no file handle.
 
 Throws `SpiceError(:emptystring)` if `kind` is the empty string.
@@ -234,7 +234,7 @@ vector `ids`, as
 `ids` is used as a set: on return it is sorted and without duplicates.
 
 !!! warning "Difference from CSPICE"
-    The vector comes first, as in SPICE.jl; CSPICE has the cell last.
+    The vector comes first; CSPICE has the cell last.
 
 Throws the errors of [`spkobj`](@ref).
 
@@ -288,7 +288,7 @@ The result is the union of the old content of `cover` with the new intervals. Se
 [`spkcov`](@ref) for the intervals and the errors.
 
 !!! warning "Difference from CSPICE"
-    The window comes first, as in SPICE.jl; CSPICE has the cell last.
+    The window comes first; CSPICE has the cell last.
 
 # References
 

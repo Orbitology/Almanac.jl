@@ -439,13 +439,8 @@ function _dyn_parse_checked(ks::KernelSet, fd::FrameDef)
     )
 end
 
-"""
-    KernelSet(loaded, daf, spk, pck, pool, name2code, code2name, frames, framename2id, tk,
-        bodyrot, lsk, ck, sclk, ckmeta)
-
-Return the snapshot with these fields, no dynamic or switch frame definitions, no
-inner snapshot, no pool edits and no `boddef` pairs. `_dyn_levels` completes it.
-"""
+# Snapshot with these fields and no dynamic or switch frames, inner snapshot, pool edits
+# or `boddef` pairs; `_dyn_levels` completes it.
 KernelSet(
     loaded, daf, spk, pck, pool, name2code, code2name, frames, framename2id, tk,
     bodyrot, lsk, ck, sclk, ckmeta

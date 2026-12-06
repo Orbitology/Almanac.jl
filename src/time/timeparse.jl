@@ -1544,8 +1544,7 @@ end
 Return the epoch of the UTC time string `s` in seconds past J2000 TDB, as
 `utc2et_c`.
 
-[`str2et`](@ref) is the call for new code; this one keeps the behavior of the older
-CSPICE routine:
+[`str2et`](@ref) accepts more forms; this call keeps the behavior of `utc2et_c`:
 
 - `s` has a form that `str2et` accepts, without a time zone, without `A.M.` or `P.M.`
   and without a time system other than `UTC`.
@@ -1614,8 +1613,8 @@ context.
 Throws `SpiceError(:emptystring)` if `s` is `""`, `SpiceError(:unparsedtime)` if the
 string cannot be parsed and, with the check
 on, `SpiceError(:badtimestring)` if a component is out of range: the kinds of
-[`str2et`](@ref). The message is the one that `tparse_c` returns in `errmsg`;
-`tparse_c` signals no error.
+[`str2et`](@ref). The message is that of CSPICE,
+which signals no error.
 
 # Examples
 ```jldoctest
@@ -1682,8 +1681,8 @@ accepted and not used.
 
 Throws `SpiceError(:emptystring)` if `sample` is `""`, and `SpiceError(:unparsedtime)`,
 the kind of [`str2et`](@ref), if `sample` is not a
-time string; the message is the one that `tpictr_c` returns in `errmsg`, and
-`tpictr_c` signals no error.
+time string; the message is that of CSPICE, which
+signals no error.
 
 # Examples
 ```jldoctest

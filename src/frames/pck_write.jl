@@ -105,8 +105,8 @@ intervals of equal length) to the file of `handle`, as
 [`spkw02`](@ref).
 
 !!! warning "Difference from CSPICE"
-    The call has no arguments for the record count `n` and the degree, which CSPICE and
-    SPICE.jl take: both follow from the shape of `cdata`.
+    The call has no arguments for the record count `n` and the degree, which CSPICE
+    takes: both follow from the shape of `cdata`.
 
 The segment is on disk when the call returns. A call that throws writes nothing.
 

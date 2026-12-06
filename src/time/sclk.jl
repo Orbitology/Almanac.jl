@@ -380,6 +380,23 @@ call does not allocate.
 
 Throws the errors of [`sct2e`](@ref), with `et` in the place of `sclkdp`.
 
+# Examples
+A clock of 256 ticks per second of TDB that reads zero at J2000 (clock ID -77):
+```jldoctest
+julia> ctx = SpiceContext();
+
+julia> lmpool(ctx, [
+           "SCLK_KERNEL_ID = ( @2000-01-01 )", "SCLK_DATA_TYPE_77 = ( 1 )",
+           "SCLK01_TIME_SYSTEM_77 = ( 1 )", "SCLK01_N_FIELDS_77 = ( 2 )",
+           "SCLK01_MODULI_77 = ( 1000000000 256 )", "SCLK01_OFFSETS_77 = ( 0 0 )",
+           "SCLK01_OUTPUT_DELIM_77 = ( 1 )", "SCLK_PARTITION_START_77 = ( 0 )",
+           "SCLK_PARTITION_END_77 = ( 2.56D11 )", "SCLK01_COEFFICIENTS_77 = ( 0 0 1 )",
+       ])
+
+julia> sce2c(ctx, -77, 1.5)
+384.0
+```
+
 # References
 
 - [NAIF documentation of `sce2c_c`](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/sce2c_c.html)
