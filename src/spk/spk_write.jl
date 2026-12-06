@@ -1,7 +1,5 @@
-# SPK writers: `spkopn`, `spkopa`, `spkcls` and the segment writers `spkwNN`, with the input
-# checks of the SPICELIB routine in the same order and the layout of CSPICE, so the data
-# area equals that of CSPICE bit for bit. Argument lists follow SPICE.jl; the frame is a
-# name resolved against the kernel set of `ctx`, or an ID.
+# SPK writers `spkopn`, `spkopa`, `spkcls`, `spkwNN`: the SPICELIB input checks in the same
+# order and the CSPICE layout, so the data area equals CSPICE's bit for bit.
 
 "Where a segment writer resolves a frame name."
 const SegContext = Union{SpiceContext, KernelSet}
@@ -1552,10 +1550,8 @@ end
 
 const _SPK19_PKTSZS = (12, 6, 6)
 
-# What differs between the mini-segment writers `spkw19` and `ckw06` (`_CK06_MINI`),
-# apart from clock rates and quaternion checks: packet sizes, largest subtype and degree,
-# message words, and the bound of the last epoch of a mini-segment (`ckw06` of SPICELIB
-# compares it with the start of the interval, not with its end).
+# `spkw19` and `ckw06` (`_CK06_MINI`) differ, besides clock rates and quaternion checks, in
+# packet sizes, largest subtype and degree, message words and last-epoch bound (`ckw06`: start).
 const _SPK19_MINI = (
     pktszs = _SPK19_PKTSZS, maxsub = 2, maxdeg = 27, endbound = true,
     kname = "SPK type 19", count = "mini-segment/interval", bounds = "interval",

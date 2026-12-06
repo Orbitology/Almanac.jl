@@ -1,7 +1,5 @@
-# The DAS container, the file architecture under DSK files: 1024-byte records with address
-# spaces of characters, doubles and 32-bit integers, held by a `DASHandle` as plain arrays
-# (memory-mapped for a read handle on a native-order file). A write handle works in memory.
-# One handle is not safe for concurrent use.
+# The DAS container under DSK files: 1024-byte records in character, double and integer address
+# spaces, held as plain arrays (mapped for a read handle); a handle is not thread safe.
 
 const _DAS_RECLEN = 1024
 const _DAS_NW = (1024, 128, 256)  # words in a record of type 1 (char), 2 (dp), 3 (int)
@@ -189,9 +187,8 @@ function _das_load(path::AbstractString, who::AbstractString, writable::Bool)
     return _open_read(io -> _das_load(io, path, who, writable), path, who)
 end
 
-# `_das_load` of the file `path` open as `io`: the file record and the body come from `io`.
-# A check that fails while the size of the file changes (`dascls` writes it in place) is
-# made again, at most `_DAF_OPEN_TRIES` times in all, as `_open_daf` does.
+# `_das_load` of file `path` open as `io`. A check that fails while the file size changes
+# (`dascls` writes in place) is repeated, at most `_DAF_OPEN_TRIES` times, as `_open_daf` does.
 function _das_load(io::IOStream, path::AbstractString, who::AbstractString, writable::Bool)
     attempt = 1
     while true
@@ -239,9 +236,8 @@ function _das_load_once(io::IOStream, path::AbstractString, who::AbstractString,
             rec = nresvr + ncomr + 2
             visited = 0
             while rec > 0
-                # invariant: `visited` directory records were read, none twice while
-                # `visited <= nrecords`; `clusters` holds their data records in address
-                # order
+                # invariant: `visited` directory records were read, none twice while `visited <=
+                # nrecords`; `clusters` holds their data records in address order
                 visited += 1
                 visited <= nrecords || bad("the chain of directory records has a cycle")
                 rec <= nrecords || throw(

@@ -1,7 +1,5 @@
-# Aberration corrections: one-way light time and stellar aberration for reception and
-# transmission, as CSPICE applies them (`spkez`, `spkacs`, `spkaps`, `spkltc`, `spkapo`,
-# `stelab`), and the time derivatives of any order of the corrected position. Pure functions
-# of the `KernelSet`, without allocation; discrete decisions use `primal`.
+# Aberration corrections as CSPICE applies them (`spkez`, `spkacs`, `spkaps`, `spkltc`,
+# `spkapo`, `stelab`), with time derivatives. No allocation; decisions use `primal`.
 
 # --- the correction as a plain-bits value -------------------------------------------
 
@@ -472,9 +470,8 @@ function abcorr_position(
     )
     inertial = _is_inertial(ks, ref)
     iref = inertial ? ref : Int32(1)
-    # Both branches return a pair of the same type. With `spk_jet` of order 1 in one
-    # branch and of order 0 in the other, the two results share one storage slot, and a
-    # pass of Enzyme stops on a slot that holds results of two different types.
+    # Both branches return a pair of the same type: `spk_jet` of order 1 in one and order 0 in
+    # the other would share a storage slot, and Enzyme stops on a slot of two result types.
     robs, vobs = corr.stellar ? _ssb(ks, obs, et, iref) : _ssbpos_still(ks, obs, et, iref)
     r, lt = _apo(ks, targ, et, iref, corr, robs, vobs)
     inertial && return r, lt
@@ -529,10 +526,8 @@ function _lt_series(
     g = inv(1 - q.k)
     l0 = convert(T, q.ltprev)
     L = Taylor{N, T}(l0)
-    # Newton steps on the series. Coefficient n of the map F(ℓ) = |p(ℓ)| / c is
-    # `k * ℓ_n` plus a function of the lower coefficients, so one step with the factor
-    # 1 / (1 - k) makes one more coefficient final.
-    # invariant: before step j the coefficients 0 .. j-1 of L are final
+    # Newton steps: coefficient n of |p(ℓ)| / c is `k * ℓ_n` plus lower ones, so each step
+    # with factor 1 / (1 - k) finalizes one more. invariant: before step j, L[0..j-1] final
     for _ in 1:N
         F = _norm3(_ssbpos(ks, body, t + s * L, iref) - ro) / CLIGHT
         L = _taylor(l0, map((l, f) -> l + (f - l) * g, L.d, F.d))

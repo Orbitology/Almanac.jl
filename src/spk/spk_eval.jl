@@ -235,9 +235,8 @@ checked. The components are the 3-1-3 angles `(PHI, DELTA, W)`, so the matrix fr
     return _unsupported("binary PCK", seg.dtype)
 end
 
-# Binary PCK type 3 (`pckr03_`, `pcke03_`): the layout of SPK type 14, with six series in
-# a packet: RA, DEC and W (degrees), then the angular velocity (degrees/s, components in
-# the body frame), which is not the derivative of the angles.
+# Binary PCK type 3 (`pckr03_`, `pcke03_`): the layout of SPK type 14 with six series per
+# packet: RA, DEC, W (degrees), then the angular velocity (degrees/s), not their derivative.
 
 "Address of the packet (its MID) of the PCK type 3 segment `seg` for `et`, and the coefficient count of a series; throws `SpiceError(:pckkrectoolarge)` as `pckmat_`."
 @inline function _pck03_packet(data::Vector{Float64}, seg::Segment, et::Float64)

@@ -1,7 +1,5 @@
 # DLA (DAS linked array): a doubly linked list of segments in a DAS file. The first three
-# integers are the format version (1000000) and the addresses of the first and last
-# descriptor (-1 for none). A descriptor holds the backward and forward pointers, and the
-# base and size of the segment in the integer, double and character address spaces.
+# integers are the version (1000000) and the first and last descriptor addresses (-1 for none).
 
 const _DLA_VERSION = 1000000
 const _DLA_NULPTR = -1

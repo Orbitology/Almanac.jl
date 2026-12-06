@@ -1,7 +1,5 @@
-# Reader of the DAF container (binary SPK, binary PCK and CK kernels): 1024-byte records,
-# record 1 the file record, and summary records in a doubly linked list from record FWARD,
-# each with three control doubles (next, previous, count) and the packed summaries. Data are
-# doubles addressed from 1.
+# Reader of the DAF container (binary SPK, PCK, CK): 1024-byte records, the file record first,
+# summary records in a doubly linked list from FWARD; data addressed from 1.
 
 const _DAF_RECLEN = 1024
 const _DAF_RECWORDS = 128
@@ -28,9 +26,8 @@ function _unmap!(a::Array)
     return nothing
 end
 
-# The open and mapped files, the only global state of the package: weak references by
-# device and inode, and the count of live maps of each file. A writer that moves bytes in
-# place claims the file (`_rewrite_claim!`); `_mmap` waits while it is in `_REWRITING`.
+# Open and mapped files, the only global state: weak references by device and inode, and live
+# maps per file. A writer that moves bytes in place claims the file (`_rewrite_claim!`).
 const _OPEN_FILES = Tuple{WeakRef, UInt64, UInt64, Bool}[]
 const _MAPPED_FILES = Dict{Tuple{UInt64, UInt64}, Threads.Atomic{Int}}()
 const _OPEN_FILES_LOCK = ReentrantLock()
@@ -565,9 +562,8 @@ function _daf_parse(
                     else
                         ic[1], Int32(0), ic[2], ic[3], Int(ic[4]), Int(ic[5])
                     end
-                    # A segment without data (DAFBNA then DAFENA with no DAFADA: the
-                    # end address is the begin address minus one) loads, as in CSPICE;
-                    # an evaluation of it throws.
+                    # A segment without data (DAFBNA then DAFENA, no DAFADA: end address = begin
+                    # address - 1) loads, as in CSPICE; an evaluation of it throws.
                     empty = b == e + 1 && b >= 1
                     (cut = 1 <= b <= e && e > nwords && grown()) && (pop!(names); break)
                     (empty || 1 <= b <= e <= nwords) || throw(

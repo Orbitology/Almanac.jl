@@ -1,7 +1,5 @@
-# JSON text kernels: a text kernel written as one JSON object, in the format of
-# jsonspice (https://github.com/jacobwilliams/jsonspice), which PEPPER also reads. The
-# parser makes the same `TextKernel` as `parse_text_lines`, so `furnsh`, `ldpool`,
-# `unload`, meta-kernels and the pool watchers treat it as any text kernel.
+# JSON text kernels, in the format of jsonspice (https://github.com/jacobwilliams/jsonspice);
+# the parser makes the same `TextKernel` as `parse_text_lines`, so pool calls treat it alike.
 
 """
     is_json_kernel(path) -> Bool

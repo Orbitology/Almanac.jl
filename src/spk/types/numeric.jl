@@ -1,10 +1,9 @@
 # Numeric helpers of the SPK evaluators: the functions that carry derivatives through an
 # iterative solution.
 
-# --- derivatives through an iterative solution --- CSPICE solves the two Kepler equations
-# (`prop2b`, `kpsolv`) by bisection, which carries no derivative. The evaluators solve with
-# plain `Float64` numbers, then make Newton steps in the epoch number type (`_ad_order`
-# suffice), which leave the plain value unchanged.
+# --- derivatives through an iterative solution ---
+# CSPICE solves the Kepler equations (`prop2b`, `kpsolv`) by bisection, which has no derivative;
+# the evaluators solve in `Float64`, then take Newton steps in the epoch type (`_ad_order`).
 
 """
     _ad_order(::Type{T}) -> Int
@@ -40,9 +39,8 @@ taken through it. Not inlined: Enzyme applies its rule to a call that is still t
 and would otherwise differentiate `a + (p - a)`, whose derivative is 0.
 """
 @noinline _ad_pin(a::Real, p::Float64) = _with_primal(a, p)
-# The select is always `p` (`a == p` is false for a NaN `p`), but LLVM cannot prove it.
-# A body that returns `p` itself gets the `returned` attribute, and Enzyme on Julia 1.10
-# then takes the result as constant and calls the rule for neither value nor derivative.
+# The select is always `p`, but LLVM cannot prove it; a body that returns `p` itself gets the
+# `returned` attribute, and Enzyme on Julia 1.10 then takes the result as constant.
 @noinline _ad_pin(a::Float64, p::Float64) = ifelse(isnan(p) & (a == p), a, p)
 
 """

@@ -1,6 +1,5 @@
-# Text kernels: architecture sniffing, the kernel-pool grammar of `pool.c`/`zzrvar.c`,
-# meta-kernel expansion as `keeper.c` does it, and the number and date parsers
-# (`nparsd.c`, `tparse.c`) that fix the exact value of every numeric pool variable.
+# Text kernels: architecture sniffing, the pool grammar of `pool.c`/`zzrvar.c`, meta-kernel
+# expansion as `keeper.c`, and the number and date parsers (`nparsd.c`, `tparse.c`).
 
 const _TK_LINLEN = 132      # LINLEN of pool.c: longer lines are cut
 const _TK_MAXNAME = 32      # MAXLEN: longest variable name
@@ -488,9 +487,8 @@ function parse_text_lines(
     nums = Float64[]
     strs = String[]
     kind = 0                       # 0 unknown, 1 string, 2 numeric
-    # The kinds of the variables that the earlier assignments of these lines set: `zzrvar_`
-    # stores each assignment before it reads the next one, so a `+=` takes the kind of the
-    # variable and a value of the other kind is TYPEMISMATCH on its own line.
+    # Kinds set by earlier assignments of these lines: `zzrvar_` stores each assignment before
+    # it reads the next, so `+=` takes the kind of the variable; another kind is TYPEMISMATCH.
     kinds = Dict{String, Int}()
     lineno = 0
     for raw in lines
@@ -583,9 +581,8 @@ function parse_text_lines(
             kind == 0 || (kinds[name] = kind)
         end
     end
-    # `zzrvar_` stores the values of a vector that is open at the end of the file, and
-    # returns before its caller notifies the watchers of the variable. `A = (` with no
-    # value has deleted A: an empty value deletes the variable (`apply_assignments!`).
+    # `zzrvar_` stores the values of a vector open at the end of the file and returns before its
+    # caller notifies the watchers; `A = (` with no value deletes A (`apply_assignments!`).
     n = length(out)
     if invec
         kind == 0 && !append ? push!(out, Assignment(name, false, Float64[])) :

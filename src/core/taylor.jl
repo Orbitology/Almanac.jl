@@ -1,6 +1,5 @@
-# Truncated Taylor series arithmetic. A `Taylor{N,T}` is the jet of a function of one
-# variable (time) to order N; passing one through any evaluator that is generic over
-# the epoch type gives all time derivatives to order N in one pass.
+# Truncated Taylor series arithmetic: a `Taylor{N,T}` is the jet of a function of time to order
+# N, so an evaluator generic over the epoch type gives all derivatives in one pass.
 
 """
     Taylor{N,T} <: Real
@@ -181,9 +180,8 @@ end
 
 @inline Base.inv(x::Taylor) = one(x) / x
 
-# Coupled recurrences s_k = (1/k) Σ_{j=1}^{k} j x_j c_{k-j} and
-# c_k = -(1/k) Σ_{j=1}^{k} j x_j s_{k-j}, started from the values s0 and c0 (those of
-# sincos(x_0) for sin and cos).
+# Coupled recurrences s_k = (1/k) Σ_{j=1}^{k} j x_j c_{k-j} and c_k = -(1/k) Σ_{j=1}^{k} j x_j
+# s_{k-j}, started from s0 and c0 (those of sincos(x_0) for sin and cos).
 @generated function _sincos_series(s0::T, c0::T, x::Taylor{N, T}) where {N, T <: Real}
     ex = _unpack(:a, :x, N)
     for j in 2:N
@@ -329,9 +327,8 @@ end
 @inline _scale(x::Taylor{N, T}, c::T) where {N, T <: Real} = _taylor(x.v * c, map(d -> d * c, x.d))
 @inline _times_log(x::Taylor{N, T}, b::Float64) where {N, T <: Real} = _scale(x, convert(T, log(b)))
 
-# `float` returns its argument, so that the methods of Base for a `Real` that call `float`
-# reach the methods below; a fallback of Base that calls `float` again would recurse
-# (`deg2rad` and `rad2deg` in `Base.Math`, defined here).
+# `float` returns its argument so that Base methods for a `Real` that call `float` reach the
+# methods below; a Base fallback that calls `float` again would recurse.
 Base.float(x::Taylor) = x
 @inline Base.abs(x::Taylor) = signbit(primal(x)) ? -x : x
 @inline Base.deg2rad(x::Taylor) = _scale(x, deg2rad(one(x.v)))

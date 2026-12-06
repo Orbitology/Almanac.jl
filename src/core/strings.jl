@@ -155,8 +155,7 @@ function _matchi(string::AbstractString, templ::AbstractString)
     right = tcur - 1
     while true
         # invariant: the template before `left` matches the string before `scur`, and
-        # `left:right` (with `left <= tlast`) is the next part of the template without a
-        # wild string; each pass returns or moves to the next part
+        # `left:right` is the next part of the template without a wild string
         slast - scur < right - left && return false
         if right == tlast
             i = slast
