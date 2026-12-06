@@ -1,5 +1,5 @@
-# Interpolation types: Lagrange (8, 9), Hermite (12, 13), ESOC/DDID (18) and piecewise (19). The
-# window is read from the data array and tables are stack arrays, so a query does not allocate.
+# Interpolation types: Lagrange (8, 9), Hermite (12, 13), ESOC/DDID (18) and piecewise (19).
+# The window comes from the data array and tables are stack arrays: no allocation.
 
 "Largest number of points in one interpolation window (degree 27 Lagrange, `MAXDEG` of CSPICE)."
 const _MAXWIN = 28
@@ -12,8 +12,8 @@ const _GRID = -1
     xbase < 0 ? Float64(i) : @inbounds data[xbase + i]
 
 # --- interpolation kernels, shared with `ck.jl` and `math/polynomials.jl` ---
-# Kernels work in place on a caller-filled work vector, with abscissas `xa(i)` and the reaction
-# to equal abscissas `onequal(i, j)`, so SPK and CK keep their error kinds.
+# Kernels work in place on a caller-filled work vector, with abscissas `xa(i)` and the
+# reaction to equal abscissas `onequal(i, j)`, so SPK and CK keep their error kinds.
 
 "`onequal` of a kernel whose caller makes no check of equal abscissas (`cke05_`, or the
 grid 1, 2, 3, ... of `hrmesp`)."

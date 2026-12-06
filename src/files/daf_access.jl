@@ -1,5 +1,5 @@
-# Low-level access to DAF files: open, array search, summaries, names, data, comments, `getfat`.
-# A `DAFHandle` is not thread safe; `furnsh` a written file only after it is closed.
+# Low-level access to DAF files: open, search, summaries, names, data, comments, `getfat`. A
+# `DAFHandle` is not thread safe; `furnsh` a written file only after closing it.
 
 const _DAF_CRECLEN = 1000                 # characters of a comment record or name record
 const _DAF_NATIVE_LITTLE = ENDIAN_BOM == 0x04030201

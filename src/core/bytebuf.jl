@@ -18,8 +18,8 @@ end
 
 _ByteBuf() = _ByteBuf(ntuple(_ -> zero(UInt64), Val(8)), 0)
 
-# Part of the `AbstractString` interface that the `String63` constructor reads (InlineStrings
-# 1.x, 2.x); faster than `InlineStrings.addcodeunit`, which shifts all 64 bytes per byte.
+# The `AbstractString` methods that the `String63` constructor reads (InlineStrings 1.x,
+# 2.x); faster than `InlineStrings.addcodeunit`, which shifts all 64 bytes per byte.
 Base.ncodeunits(b::_ByteBuf) = b.len
 Base.codeunit(::_ByteBuf) = UInt8
 Base.codeunit(b::_ByteBuf, i::Int) = _bget(b, i)
@@ -114,8 +114,8 @@ function _putint(b::_ByteBuf, n::Integer, width::Int = 1)
     return b
 end
 
-# `_StackVec`: an `MVector` whose index check throws without a reference to the vector, so
-# inlined users keep it on the stack; a pointer access means `--check-bounds=yes` adds no check.
+# `_StackVec`: an `MVector` whose index check throws without referencing the vector, so
+# inlined users keep it on the stack; pointer access adds no `--check-bounds=yes` check.
 struct _StackVec{N, T}
     data::MVector{N, T}
 end

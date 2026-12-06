@@ -260,8 +260,8 @@ end
 # `SpiceError`; any other error (an interrupt, a fault of the code) passes through.
 _io_failure(e) = e isa SystemError || e isa Base.IOError
 
-# Text of a caught error for a `SpiceError`: `showerror` for an I/O error and `ArgumentError`,
-# else the type name; `showerror(io, e)` on an unknown type would be a dynamic call.
+# Text of a caught error for a `SpiceError`: `showerror` for I/O and `ArgumentError`, else
+# the type name; `showerror(io, e)` on an unknown type is a dynamic call.
 function _error_text(@nospecialize(e))
     e isa SystemError && return string("SystemError: ", e.prefix, ": ", Libc.strerror(e.errnum))
     e isa Base.IOError && return sprint(showerror, e)

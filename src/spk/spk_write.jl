@@ -1551,7 +1551,7 @@ end
 const _SPK19_PKTSZS = (12, 6, 6)
 
 # `spkw19` and `ckw06` (`_CK06_MINI`) differ, besides clock rates and quaternion checks, in
-# packet sizes, largest subtype and degree, message words and last-epoch bound (`ckw06`: start).
+# packet sizes, largest subtype and degree, messages, and last-epoch bound (`ckw06`: start).
 const _SPK19_MINI = (
     pktszs = _SPK19_PKTSZS, maxsub = 2, maxdeg = 27, endbound = true,
     kname = "SPK type 19", count = "mini-segment/interval", bounds = "interval",

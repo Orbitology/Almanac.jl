@@ -98,8 +98,8 @@ function _prop2b(
     t = primal(dt)
     x = _prop2b_root(t, f, br0, b2rv, bq, bound, kind)
 
-    # Derivative parts of x: Newton steps on kfun(x) - dt without its plain value; a `Float64`
-    # takes one step too (value `x` by `_ad_pin`) for the root derivative in reverse mode.
+    # Derivative parts of x: Newton steps on kfun(x) - dt without its plain value; a
+    # `Float64` takes one too (value `x` by `_ad_pin`) for reverse-mode derivatives.
     xt = convert(T, x)
     for _ in 1:max(1, _ad_order(T))   # invariant: one more derivative order of xt is exact
         d0, d1, d2, d3 = _stumpff(f * xt * xt, kind)
@@ -173,8 +173,8 @@ function _prop2b_root(
             kfun = _kfun_chained(x, br0, b2rv, bq, c1, c2, c3)
         end
     end
-    # Bisection; the count restarts at 64 when both ends are away from zero. `prop2b` computes
-    # the Stumpff functions of each new `x` at the end of the loop body, here at the start.
+    # Bisection; the count restarts at 64 when both ends are away from zero. `prop2b`
+    # computes the Stumpff functions of each new `x` at the loop end, here at the start.
     x = _f2c_min(upper, _f2c_max(lower, (lower + upper) / 2.0))
     lcount = 0
     mostc = 1000

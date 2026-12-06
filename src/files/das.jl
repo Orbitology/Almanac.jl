@@ -1,5 +1,5 @@
-# The DAS container under DSK files: 1024-byte records in character, double and integer address
-# spaces, held as plain arrays (mapped for a read handle); a handle is not thread safe.
+# The DAS container under DSK files: 1024-byte records in character, double and integer
+# address spaces, held as plain arrays (mapped on read); a handle is not thread safe.
 
 const _DAS_RECLEN = 1024
 const _DAS_NW = (1024, 128, 256)  # words in a record of type 1 (char), 2 (dp), 3 (int)
@@ -187,8 +187,8 @@ function _das_load(path::AbstractString, who::AbstractString, writable::Bool)
     return _open_read(io -> _das_load(io, path, who, writable), path, who)
 end
 
-# `_das_load` of file `path` open as `io`. A check that fails while the file size changes
-# (`dascls` writes in place) is repeated, at most `_DAF_OPEN_TRIES` times, as `_open_daf` does.
+# `_das_load` of `path` open as `io`. A check that fails while the file size changes
+# (`dascls` writes in place) is repeated up to `_DAF_OPEN_TRIES` times, as in `_open_daf`.
 function _das_load(io::IOStream, path::AbstractString, who::AbstractString, writable::Bool)
     attempt = 1
     while true
@@ -236,8 +236,8 @@ function _das_load_once(io::IOStream, path::AbstractString, who::AbstractString,
             rec = nresvr + ncomr + 2
             visited = 0
             while rec > 0
-                # invariant: `visited` directory records were read, none twice while `visited <=
-                # nrecords`; `clusters` holds their data records in address order
+                # invariant: `visited` directory records were read, none twice while
+                # `visited <= nrecords`; `clusters` holds their data records in order
                 visited += 1
                 visited <= nrecords || bad("the chain of directory records has a cycle")
                 rec <= nrecords || throw(

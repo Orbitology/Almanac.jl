@@ -1,5 +1,5 @@
-# Truncated Taylor series arithmetic: a `Taylor{N,T}` is the jet of a function of time to order
-# N, so an evaluator generic over the epoch type gives all derivatives in one pass.
+# Truncated Taylor series arithmetic: a `Taylor{N,T}` is the jet of a function of time to
+# order N, so an evaluator generic over the epoch type gives all derivatives in one pass.
 
 """
     Taylor{N,T} <: Real
@@ -180,8 +180,8 @@ end
 
 @inline Base.inv(x::Taylor) = one(x) / x
 
-# Coupled recurrences s_k = (1/k) Σ_{j=1}^{k} j x_j c_{k-j} and c_k = -(1/k) Σ_{j=1}^{k} j x_j
-# s_{k-j}, started from s0 and c0 (those of sincos(x_0) for sin and cos).
+# Coupled recurrences s_k = (1/k) Σ_{j=1}^{k} j x_j c_{k-j} and c_k = -(1/k) Σ_{j=1}^{k} j
+# x_j s_{k-j}, started from s0 and c0 (those of sincos(x_0) for sin and cos).
 @generated function _sincos_series(s0::T, c0::T, x::Taylor{N, T}) where {N, T <: Real}
     ex = _unpack(:a, :x, N)
     for j in 2:N

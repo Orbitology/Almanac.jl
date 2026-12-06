@@ -1,5 +1,5 @@
-# JSON text kernels, in the format of jsonspice (https://github.com/jacobwilliams/jsonspice);
-# the parser makes the same `TextKernel` as `parse_text_lines`, so pool calls treat it alike.
+# JSON text kernels in the format of jsonspice (https://github.com/jacobwilliams/jsonspice);
+# the parser makes the same `TextKernel` as `parse_text_lines`.
 
 """
     is_json_kernel(path) -> Bool

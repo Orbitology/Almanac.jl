@@ -1,5 +1,5 @@
-# SPK type 10: two-line element sets in a generic segment, propagated with SGP4/SDP4 and turned
-# from TEME to J2000 (`spkr10.f`, `spke10.f`, `zzteme.f`); it needs a leap-second kernel.
+# SPK type 10: two-line elements in a generic segment, propagated with SGP4/SDP4 and turned
+# from TEME to J2000 (`spkr10.f`, `spke10.f`, `zzteme.f`); needs a leap-second kernel.
 
 # --- the generic segment ------------------------------------------------------------------
 

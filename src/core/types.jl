@@ -101,8 +101,8 @@ function SegmentList(segs::Vector{S}) where {S}
     isempty(bounds) && return SegmentList(segs, bounds, Int32[])
     npiece = 2 * length(bounds) - 1
     win = zeros(Int32, npiece)
-    # Segments in priority order each take the pieces of their range that no earlier one took;
-    # `next[p]` leads to the first piece at or after `p` not yet taken (`npiece + 1` if none).
+    # Segments in priority order each take the pieces of their range not yet taken;
+    # `next[p]` leads to the first untaken piece at or after `p` (`npiece + 1` if none).
     next = collect(1:(npiece + 1))
     function free(p)
         r = p
@@ -407,8 +407,8 @@ struct NameTable <: AbstractDict{String, Int32}
     slots::Vector{Int32}
 end
 
-# Snapshot of loaded data (`build_kernelset`); `const` fields keep the atomic reference one
-# word. Segment lists are in CSPICE search order; built-in body names rank below `name2code`.
+# Snapshot of loaded data (`build_kernelset`); `const` fields only (one-word atomic
+# reference). Lists are in CSPICE search order; built-in names rank below `name2code`.
 
 """
     KernelSet(ctx::SpiceContext = default_context())

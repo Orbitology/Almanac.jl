@@ -1,5 +1,5 @@
 # Layouts of SPK types 10, 14, 19 and PCK type 3, from meta data at the segment end;
-# `_daf_parse` checks them once (`_segment_layout`), else the layout is zero and calls throw.
+# `_daf_parse` checks them once (`_segment_layout`); on failure it is zero and calls throw.
 
 @noinline _badsegment(seg::Segment, msg::String) = throw(
     SpiceError(

@@ -487,8 +487,8 @@ function parse_text_lines(
     nums = Float64[]
     strs = String[]
     kind = 0                       # 0 unknown, 1 string, 2 numeric
-    # Kinds set by earlier assignments of these lines: `zzrvar_` stores each assignment before
-    # it reads the next, so `+=` takes the kind of the variable; another kind is TYPEMISMATCH.
+    # Kinds set by earlier assignments of these lines: `zzrvar_` stores each assignment
+    # before the next, so `+=` takes the variable's kind; another kind is TYPEMISMATCH.
     kinds = Dict{String, Int}()
     lineno = 0
     for raw in lines
@@ -581,7 +581,7 @@ function parse_text_lines(
             kind == 0 || (kinds[name] = kind)
         end
     end
-    # `zzrvar_` stores the values of a vector open at the end of the file and returns before its
+    # `zzrvar_` stores the values of a vector open at end of file and returns before its
     # caller notifies the watchers; `A = (` with no value deletes A (`apply_assignments!`).
     n = length(out)
     if invec

@@ -470,8 +470,8 @@ function abcorr_position(
     )
     inertial = _is_inertial(ks, ref)
     iref = inertial ? ref : Int32(1)
-    # Both branches return a pair of the same type: `spk_jet` of order 1 in one and order 0 in
-    # the other would share a storage slot, and Enzyme stops on a slot of two result types.
+    # Both branches return a pair of one type: `spk_jet` of order 1 in one and order 0 in
+    # the other would share a storage slot, and Enzyme fails on a slot of two types.
     robs, vobs = corr.stellar ? _ssb(ks, obs, et, iref) : _ssbpos_still(ks, obs, et, iref)
     r, lt = _apo(ks, targ, et, iref, corr, robs, vobs)
     inertial && return r, lt

@@ -24,8 +24,8 @@ derivatives, orders 0 to M-1), by the Leibniz rule.
     end
 end
 
-# Order 1: each velocity component sums its six products left to right, derivative block first,
-# as `mxvg_` applies `frmchg_` in `spkgeo_`; the general method above rounds differently.
+# Order 1: each velocity component sums its six products left to right, derivative block
+# first, as `mxvg_` does in `spkgeo_`; the general method above rounds differently.
 @inline function rotate_jet(Rjet::NTuple{2, Any}, rjet::NTuple{2, Any})
     R, dR = Rjet
     r, v = rjet
