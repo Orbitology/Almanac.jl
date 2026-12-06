@@ -80,7 +80,7 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
     rng = MersenneTwister(SEED + 9)
     set = Kernels.full_set()
     oracle_load(set)
-    ctx = neo_context(set)
+    ctx = alm_context(set)
     # The light time moves the target epoch by up to 5 hours and the stellar aberration
     # needs the observer at ± 1 s: stay one day inside the coverage.
     span = (DE440S_COVERAGE[1] + 86400.0, DE440S_COVERAGE[2] - 86400.0)

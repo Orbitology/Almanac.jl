@@ -511,15 +511,15 @@ captured(f) = NamedTuple{fieldnames(typeof(f))}(
 )
 
 """
-    versus!(t, name, neo, c; scale=1.0) -> Float64
+    versus!(t, name, alm, c; scale=1.0) -> Float64
 
 Run the two closures, record the difference of their results divided by `scale` under
 `name` and return it. Equal error kinds count as difference 0; an error on one side only
 is a mismatch. `scale` widens the limit of one case whose result is ill-conditioned.
 """
-function versus!(t::Tally, name::Symbol, neo, c; scale::Float64 = 1.0)
+function versus!(t::Tally, name::Symbol, alm, c; scale::Float64 = 1.0)
     @assert scale >= 1.0
-    a = outcome(neo)
+    a = outcome(alm)
     b = outcome(c)
     haskey(t.count, name) || (
         push!(t.order, name); t.maxdiff[name] = 0.0; t.count[name] = 0;
@@ -529,13 +529,13 @@ function versus!(t::Tally, name::Symbol, neo, c; scale::Float64 = 1.0)
     if a isa Symbol || b isa Symbol
         a === b && return 0.0
         t.mismatch[name] += 1
-        t.mismatch[name] <= 3 && @info "acceptance mismatch" name neo = a cspice = b
+        t.mismatch[name] <= 3 && @info "acceptance mismatch" name alm = a cspice = b
         return Inf
     end
     d = reldiff(a, b) / scale
     if d > t.maxdiff[name]
         t.maxdiff[name] = d
-        t.worst[name] = (input = captured(neo), almanac = a, cspice = b, scale = scale)
+        t.worst[name] = (input = captured(alm), almanac = a, cspice = b, scale = scale)
     end
     return d
 end

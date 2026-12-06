@@ -103,7 +103,7 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
 @gf_light group("gf surface: gfsubc, gfsntc", Kernels.FULL_SET_FILES...) do
     paths = [geo_kernels()..., gfs_track_kernel()]
     oracle_load(paths)
-    ctx = neo_context(paths)
+    ctx = alm_context(paths)
     ks = KernelSet(ctx)
     rng = MersenneTwister(SEED + 6500)
     day = 86400.0
@@ -473,7 +473,7 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
     @testset "errors, with the kinds of CSPICE" begin
         cn = Window([0.0, 2 * day])
         c = collect(cn)
-        both(kind, neo, ora) = (@test neo_kind(neo) === kind; @test GFO.kind(ora) === kind)
+        both(kind, alm, ora) = (@test alm_kind(alm) === kind; @test GFO.kind(ora) === kind)
         NP = "Near point: ellipsoid"
         # gfsubc: the arguments in the order target, fixref, method, abcorr, obsrvr,
         # crdsys, coord, relate, refval, adjust, step
@@ -612,11 +612,11 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
                 ),
             ),
         )
-        for (name, span, neo, ora) in cases2
+        for (name, span, alm, ora) in cases2
             cn = Window([t0, t0 + span])
             c = collect(cn)
-            @test gf_compare("timing", neo(cn), ora(c))
-            tn, to = gf_time(() -> neo(cn)), gf_time(() -> ora(c))
+            @test gf_compare("timing", alm(cn), ora(c))
+            tn, to = gf_time(() -> alm(cn)), gf_time(() -> ora(c))
             measured(
                 @sprintf(
                     "  %-62s Almanac %8.2f ms  CSPICE %8.2f ms  ratio %.2f", name,

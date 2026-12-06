@@ -138,7 +138,7 @@ az_alloc_rd(a, b, c) = @allocated drdazl(a, b, c, true, false)
                 () -> azlcpo(ctx, m, t, et, cor, true, true, p, ctr, cref)
             )
         end
-        @test neo_kind(() -> azlcpo(ctx, "ELLIPSOID", "MOON", et, "LT", true, true, [1.0], "EARTH", "IAU_EARTH")) == :badarg
+        @test alm_kind(() -> azlcpo(ctx, "ELLIPSOID", "MOON", et, "LT", true, true, [1.0], "EARTH", "IAU_EARTH")) == :badarg
     end
 
     @testset "no allocation and inferred types" begin

@@ -22,7 +22,7 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
     rng = MersenneTwister(SEED + 41)
     set = Kernels.full_set()
     oracle_load(set)
-    ctx = neo_context(set)
+    ctx = alm_context(set)
     t0, t1 = 7.0e8 + 1234.5, 7.0e8 + 200 * 86400.0
     rel(a, b) = norm(a - b) / norm(b)
 
@@ -281,7 +281,7 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         h2 = spkopn(p2, "TABLE", 0)
         table_to_spk(ctx, h2, Almanac.EphemerisTable{Float32}(fit), "earth, single precision")
         spkcls(h2)
-        own = neo_context([p])
+        own = alm_context([p])
         SPICE.kclear(); SPICE.furnsh(Kernels.LSK); SPICE.furnsh(p)
         ep = ev = ec = 0.0
         for et in random_epochs(rng, 500, lo, hi)
@@ -295,7 +295,7 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         # The segment keeps the bodies, the frame and the span of the table.
         seg = only(KernelSet(own).spk[Int32(301)])
         @test (seg.center, seg.dtype, seg.t0, seg.t1) == (399, 2, lo, hi)
-        own2 = neo_context([p2])
+        own2 = alm_context([p2])
         seg2 = only(KernelSet(own2).spk[Int32(399)])
         @test (seg2.center, seg2.frame, seg2.dtype) == (301, fit.frame, 2)
         d = KernelSet(own2).daf[seg2.file]

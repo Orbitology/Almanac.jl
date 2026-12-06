@@ -37,7 +37,7 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
     cquery(et) = SPICE.spkezr("301", et, "J2000", "NONE", "10")
 
     @apart @testset "furnsh then unload restores the earlier answers" begin
-        ctx = neo_context([Kernels.LSK, Kernels.DE440S])
+        ctx = alm_context([Kernels.LSK, Kernels.DE440S])
         @test ktotal(ctx) == 2
         before = [query(ctx, et) for et in epochs]
         furnsh(ctx, Kernels.DE430)
@@ -69,7 +69,7 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
     end
 
     @apart @testset "kclear" begin
-        ctx = neo_context(Kernels.full_set())
+        ctx = alm_context(Kernels.full_set())
         @test ktotal(ctx) == length(Kernels.full_set())
         kclear(ctx)
         @test ktotal(ctx) == 0
@@ -87,7 +87,7 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
     @apart @testset "loading order decides precedence" begin
         for order in ([Kernels.DE430, Kernels.DE440S], [Kernels.DE440S, Kernels.DE430])
             oracle_load(order)
-            ctx = neo_context(order)
+            ctx = alm_context(order)
             label = join(basename.(order), " then ")
             d = compare_states(
                 ctx, [(301, 10), (399, 10), (301, 399), (5, 0), (4, 399)],
@@ -95,10 +95,10 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
             )
             assert_states("precedence, $label", d, TOL_J2000)
         end
-        first430 = neo_context([Kernels.DE430, Kernels.DE440S])     # de440s wins
-        first440 = neo_context([Kernels.DE440S, Kernels.DE430])     # de430 wins
-        only440 = neo_context([Kernels.DE440S])
-        only430 = neo_context([Kernels.DE430])
+        first430 = alm_context([Kernels.DE430, Kernels.DE440S])     # de440s wins
+        first440 = alm_context([Kernels.DE440S, Kernels.DE430])     # de430 wins
+        only440 = alm_context([Kernels.DE440S])
+        only430 = alm_context([Kernels.DE430])
         fails = Failures()
         for et in epochs
             check!(fails, query(first430, et) == query(only440, et), "de440s loaded last wins", et)
@@ -113,8 +113,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
         oracle_load([Kernels.DE430, Kernels.DE440S])
         @test isapprox(query(first430, late)[1], cquery(late)[1]; rtol = 1.0e-13)
         # Text kernels: the later assignment of a variable wins.
-        a = neo_context([Kernels.PCK10, Kernels.PCK11])
-        b = neo_context([Kernels.PCK11, Kernels.PCK10])
+        a = alm_context([Kernels.PCK10, Kernels.PCK11])
+        b = alm_context([Kernels.PCK11, Kernels.PCK10])
         oracle_load([Kernels.PCK10, Kernels.PCK11])
         for body in ("NEPTUNE", "MERCURY", "MARS", "JUPITER")
             @test bodvrd(a, body, "PM") == SPICE.bodvrd(body, "PM")
@@ -148,8 +148,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
             end
             mk = write_metakernel(tmp, dir, files)
             oracle_load([mk, Kernels.DE440S])
-            ctx = neo_context([mk, Kernels.DE440S])
-            direct = neo_context([files..., Kernels.DE440S])
+            ctx = alm_context([mk, Kernels.DE440S])
+            direct = alm_context([files..., Kernels.DE440S])
             # CSPICE counts the meta-kernel and each file that it lists.
             @test ktotal(ctx) == SPICE.ktotal("ALL")
             @test ktotal(ctx) == length(files) + 2
@@ -298,7 +298,7 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
     end
 
     @apart @testset "errors" begin
-        ctx = neo_context(Kernels.full_set())
+        ctx = alm_context(Kernels.full_set())
         lo, hi = -4.734072e9, 4.735368e9
         # Out of coverage: on both sides, and after the end in every form of the call.
         @test throws_kind(() -> spkezr(ctx, 301, lo - 1.0e6, "J2000", "NONE", 399), :spkinsuffdata)
@@ -340,7 +340,7 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
         @test spkezr(ctx, 301, 0.0, "J2000", " none ", 399) == spkezr(ctx, 301, 0.0, "J2000", "NONE", 399)
         # A frame whose data are not loaded (binary PCK of DE421 is not on disk).
         if isfile(Kernels.MOON_TF_OLD)
-            old = neo_context([Kernels.text_set()..., Kernels.MOON_TF_OLD, Kernels.MOON_BPC])
+            old = alm_context([Kernels.text_set()..., Kernels.MOON_TF_OLD, Kernels.MOON_BPC])
             @test_throws Almanac.SpiceError pxform(old, "J2000", "MOON_PA_DE421", 0.0)
         end
         # The error is printable and names the kind.
@@ -393,7 +393,7 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
         end
         SPICE.spkcls(h)
         oracle_load([spk])
-        ctx = neo_context([spk])
+        ctx = alm_context([spk])
         bodies = [0; 1001:(1000 + n)]
         worst = maximum(
             maximum(
@@ -421,7 +421,7 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
         # The same failure has one kind in sibling calls. One case for each
         # kind.
         oracle_load(Kernels.full_set())
-        ctx = neo_context(Kernels.full_set())
+        ctx = alm_context(Kernels.full_set())
         SPICE.pcpool("BODY399_MGMT_TEXT", ["a"]); pcpool(ctx, "BODY399_MGMT_TEXT", ["a"])
         none = joinpath(mktempdir(), "none.bc")
         st, lt, n = zeros(6), Ref(0.0), Ref{Cint}(0)
@@ -493,8 +493,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
             (:kernelvarnotfound, () -> bodvrd(ctx, "EARTH", "NO_SUCH_ITEM"), () -> value("EARTH", "NO_SUCH_ITEM")),
             (:typemismatch, () -> bodvrd(ctx, "EARTH", "MGMT_TEXT"), () -> value("EARTH", "MGMT_TEXT")),
         )
-        for (kind, neo, c) in cases
-            @test neo_kind(neo) === c_kind(c) === kind
+        for (kind, alm, c) in cases
+            @test alm_kind(alm) === c_kind(c) === kind
         end
         SPICE.dvpool("BODY399_MGMT_TEXT")
         # Missing SPK data and missing leap seconds have the kind of the CSPICE
@@ -507,8 +507,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
                 Ptr{Cdouble}, Ptr{Cdouble},
             ), targ, et, "J2000", 399, st, lt
         )
-        @test neo_kind(() -> spkgeo(ctx, 301, 1.0e11, "J2000", 399)) === c_kind(() -> geo(301, 1.0e11)) === :spkinsuffdata
-        @test neo_kind(() -> spkgeo(ctx, 599, 0.0, "J2000", 399)) === c_kind(() -> geo(599, 0.0)) === :spkinsuffdata
+        @test alm_kind(() -> spkgeo(ctx, 301, 1.0e11, "J2000", 399)) === c_kind(() -> geo(301, 1.0e11)) === :spkinsuffdata
+        @test alm_kind(() -> spkgeo(ctx, 599, 0.0, "J2000", 399)) === c_kind(() -> geo(599, 0.0)) === :spkinsuffdata
         SPICE.kclear()
         bare = SpiceContext()
         buf = zeros(UInt8, 40)
@@ -543,12 +543,12 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
                 ),
             ),
         )
-        for (kind, neo, c) in bare_cases
-            @test neo_kind(neo) === c_kind(c) === kind
+        for (kind, alm, c) in bare_cases
+            @test alm_kind(alm) === c_kind(c) === kind
         end
         # `et2utc` with the format J is NOLEAPSECONDS: its Julian date comes
         # from `ttrans_`, which signals it.
-        @test neo_kind(() -> et2utc(bare, 0.0, "J", 3)) === :noleapseconds === c_kind(
+        @test alm_kind(() -> et2utc(bare, 0.0, "J", 3)) === :noleapseconds === c_kind(
                 () -> ccall(
                     (:et2utc_c, SPICE.libcspice), Cvoid,
                     (Cdouble, Cstring, Cint, Cint, Ptr{UInt8}), 0.0, "J", 3, 40, buf
@@ -633,13 +633,13 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
             ),
             (() -> cvpool(bare, ""), () -> ccall((:cvpool_c, SPICE.libcspice), Cvoid, (Cstring, Ref{Cint}), "", found)),
         )
-        for (i, (neo, c)) in enumerate(empty_cases)
-            @test (i, neo_kind(neo), c_kind(c)) == (i, :emptystring, :emptystring)
+        for (i, (alm, c)) in enumerate(empty_cases)
+            @test (i, alm_kind(alm), c_kind(c)) == (i, :emptystring, :emptystring)
         end
         # ALL selects every kernel anywhere in the list (`keeper_`), not only as
         # the whole kind.
         oracle_load([Kernels.LSK, Kernels.PCK11])
-        loaded = neo_context([Kernels.LSK, Kernels.PCK11])
+        loaded = alm_context([Kernels.LSK, Kernels.PCK11])
         try
             @test ktotal(loaded, "SPK ALL") == SPICE.ktotal("SPK ALL") == ktotal(loaded)
             @test ktotal(loaded, "spk all") == SPICE.ktotal("spk all") == ktotal(loaded)
@@ -744,8 +744,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
 
     @apart @testset "contexts are independent" begin
         kclear()                                         # default context: nothing loaded
-        c440 = neo_context([Kernels.DE440S])
-        c430 = neo_context([Kernels.DE430])
+        c440 = alm_context([Kernels.DE440S])
+        c430 = alm_context([Kernels.DE430])
         @test ktotal() == 0
         @test_throws Almanac.SpiceError spkezr(301, epochs[1], "J2000", "NONE", 399)
         a = [query(c440, et) for et in epochs]

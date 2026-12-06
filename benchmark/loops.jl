@@ -2,7 +2,7 @@
 # sums one component (`k`, a linear index, where given), so the calls are not removed.
 
 # `abcorr === nothing` calls the geometric `spkder`.
-function loop_neo_der(ctx, epochs, targ, ref, abcorr, obs, v::Val{N}) where {N}
+function loop_alm_spkder(ctx, epochs, targ, ref, abcorr, obs, v::Val{N}) where {N}
     acc = 0.0
     for et in epochs
         jet = abcorr === nothing ? spkder(ctx, targ, et, ref, obs, v) :

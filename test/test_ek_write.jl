@@ -48,7 +48,7 @@ const EKW_N = (
 )
 
 """
-One call `f(args...)` of an engine as a value. `c_kind` and `neo_kind` are compiled for
+One call `f(args...)` of an engine as a value. `c_kind` and `alm_kind` are compiled for
 each type of their argument; with this type they are compiled once for all input checks.
 """
 struct EKWCall
@@ -878,7 +878,7 @@ group("EK write: fast writers for the column classes 1 to 9") do
         f = col.dtype === :CHR ? Almanac.ekaclc : col.dtype === :INT ? Almanac.ekacli : Almanac.ekacld
         f(h, s, col.name, vals, entszs, nlflgs, r)
     end
-    @test neo_kind(() -> Almanac.ekffld(ha, sa, rb)) === :wrongsegment
+    @test alm_kind(() -> Almanac.ekffld(ha, sa, rb)) === :wrongsegment
     Almanac.ekffld(hb, sb, rb)
     Almanac.ekffld(ha, sa, ra)
     ekcls(ha)
@@ -920,7 +920,7 @@ group("EK write: input checks give the errors of CSPICE") do
         )
         @assert oracle || expect !== nothing "a check without CSPICE needs the expected kind"
         kc = oracle ? c_kind(EKWCall(EKW_C[fname], handle ? (hc, args...) : args)) : expect
-        kn = neo_kind(EKWCall(EKW_N[fname], handle ? (hn, args...) : args))
+        kn = alm_kind(EKWCall(EKW_N[fname], handle ? (hn, args...) : args))
         (kc == kn && kc !== :none) || push!(mismatch, "$name: CSPICE $kc, Almanac $kn")
         @test kc == kn && kc !== :none && (expect === nothing || kn === expect)
         return checked += 1
@@ -1072,7 +1072,7 @@ group("EK write: input checks give the errors of CSPICE") do
             (:ekacec, "C", ["x"]), (:ekacec, "CA", ["x", "y"]),
             (:ekacei, "IA", [1, 2, 3]), (:ekaced, "DA", [1.0]),
         )
-        @test neo_kind(EKWCall(EKW_N[fname], (hn, 1, 1, col, vals, false))) === :nonemptyentry
+        @test alm_kind(EKWCall(EKW_N[fname], (hn, 1, 1, col, vals, false))) === :nonemptyentry
     end
     # Fast writers.
     same("ekifld without rows", :ekifld, "T", 0, ["A"], one; expect = :invalidcount)
@@ -1107,8 +1107,8 @@ group("EK write: input checks give the errors of CSPICE") do
     same("ekacei empty column name, read handle", :ekacei, 1, 1, "", [1], false; expect = :emptystring)
     # The fast writers: the column checks come before the access, as in `ekacli`.
     fl = Almanac.EKFastLoad(hn, 1, Int32[], Int32[], Int32[])
-    @test neo_kind(() -> Almanac.ekacli(hn, 1, "", [1], Int[], Bool[], fl)) === :emptystring
-    @test neo_kind(() -> Almanac.ekacli(hn, 1, "D", [1], Int[], Bool[], fl)) === :wrongdatatype
+    @test alm_kind(() -> Almanac.ekacli(hn, 1, "", [1], Int[], Bool[], fl)) === :emptystring
+    @test alm_kind(() -> Almanac.ekacli(hn, 1, "D", [1], Int[], Bool[], fl)) === :wrongdatatype
     c_ekcls(hc)
     ekcls(hn)
     for (fname, args) in calls
@@ -1133,47 +1133,47 @@ group("EK write: input checks give the errors of CSPICE") do
     path = joinpath(dir, "own.bes")
     h = Almanac.ekopn(path, "OWN")
     s1, r1 = Almanac.ekifld(h, "A", 3, ["K", "D"], ["DATATYPE = INTEGER", "DATATYPE = DOUBLE PRECISION"])
-    @test neo_kind(() -> Almanac.ekacli(h, s1, "NOPE", [1, 2, 3], [1, 1, 1], falses(3), r1)) === :bug
-    @test neo_kind(() -> Almanac.ekacli(h, s1, "D", [1, 2, 3], [1, 1, 1], falses(3), r1)) === :wrongdatatype
-    @test neo_kind(() -> Almanac.ekacld(h, s1, "K", [1.0, 2, 3], [1, 1, 1], falses(3), r1)) === :wrongdatatype
-    @test neo_kind(() -> Almanac.ekaclc(h, s1, "K", ["a", "b", "c"], [1, 1, 1], falses(3), r1)) === :wrongdatatype
-    @test neo_kind(() -> Almanac.ekacli(h, s1, "K", [1, 2], [1, 1, 1], falses(3), r1)) === :invalidcount
-    @test neo_kind(() -> Almanac.ekacli(h, s1 + 1, "K", [1, 2, 3], [1, 1, 1], falses(3), r1)) === :invalidindex
+    @test alm_kind(() -> Almanac.ekacli(h, s1, "NOPE", [1, 2, 3], [1, 1, 1], falses(3), r1)) === :bug
+    @test alm_kind(() -> Almanac.ekacli(h, s1, "D", [1, 2, 3], [1, 1, 1], falses(3), r1)) === :wrongdatatype
+    @test alm_kind(() -> Almanac.ekacld(h, s1, "K", [1.0, 2, 3], [1, 1, 1], falses(3), r1)) === :wrongdatatype
+    @test alm_kind(() -> Almanac.ekaclc(h, s1, "K", ["a", "b", "c"], [1, 1, 1], falses(3), r1)) === :wrongdatatype
+    @test alm_kind(() -> Almanac.ekacli(h, s1, "K", [1, 2], [1, 1, 1], falses(3), r1)) === :invalidcount
+    @test alm_kind(() -> Almanac.ekacli(h, s1 + 1, "K", [1, 2, 3], [1, 1, 1], falses(3), r1)) === :invalidindex
     Almanac.ekacli(h, s1, "K", [1, 2, 3], [1, 1, 1], falses(3), r1)
     # A column is missing
-    @test neo_kind(() -> Almanac.ekffld(h, s1, r1)) === :invalidaddress
+    @test alm_kind(() -> Almanac.ekffld(h, s1, r1)) === :invalidaddress
     # A column stored twice is detected also after every column has been stored;
     # `ekffld` of CSPICE reads the pointers of one column for another.
-    @test neo_kind(() -> Almanac.ekacli(h, s1, "K", [1, 2, 3], [1, 1, 1], falses(3), r1)) === :columnstoredtwice
+    @test alm_kind(() -> Almanac.ekacli(h, s1, "K", [1, 2, 3], [1, 1, 1], falses(3), r1)) === :columnstoredtwice
     Almanac.ekacld(h, s1, "D", [1.0, 2.0, 3.0], [1, 1, 1], falses(3), r1)
     Almanac.ekffld(h, s1, r1)
     s2, r2 = Almanac.ekifld(h, "B", 2, ["K"], ["DATATYPE = INTEGER, FIXED_COUNT = TRUE"])
-    @test neo_kind(() -> Almanac.ekacli(h, s2, "K", [1, 2], [1, 1], falses(2), r1)) === :wrongsegment
-    @test neo_kind(() -> Almanac.ekffld(h, s2, r1)) === :wrongsegment
+    @test alm_kind(() -> Almanac.ekacli(h, s2, "K", [1, 2], [1, 1], falses(2), r1)) === :wrongsegment
+    @test alm_kind(() -> Almanac.ekffld(h, s2, r1)) === :wrongsegment
     # Fixed count: a column is missing
-    @test neo_kind(() -> Almanac.ekffld(h, s2, r2)) === :invalidaddress
+    @test alm_kind(() -> Almanac.ekffld(h, s2, r2)) === :invalidaddress
     Almanac.ekacli(h, s2, "K", [7, 8], Int[], Bool[], r2)
-    @test neo_kind(() -> Almanac.ekacli(h, s2, "K", [7, 8], Int[], Bool[], r2)) === :columnstoredtwice
+    @test alm_kind(() -> Almanac.ekacli(h, s2, "K", [7, 8], Int[], Bool[], r2)) === :columnstoredtwice
     Almanac.ekffld(h, s2, r2)
     # Records of a segment with fixed-count columns cannot be changed (CSPICE damages the
     # file).
-    @test neo_kind(() -> Almanac.ekappr(h, s2)) === :invalidtype
-    @test neo_kind(() -> Almanac.ekinsr(h, s2, 1)) === :invalidtype
-    @test neo_kind(() -> Almanac.ekdelr(h, s2, 1)) === :invalidtype
-    @test neo_kind(() -> Almanac.ekacei(h, s2, 1, "K", [1], false)) === :indexoutofrange
-    @test neo_kind(() -> Almanac.ekbseg(h, "T", ["A", "B"], one)) === :invalidcount
+    @test alm_kind(() -> Almanac.ekappr(h, s2)) === :invalidtype
+    @test alm_kind(() -> Almanac.ekinsr(h, s2, 1)) === :invalidtype
+    @test alm_kind(() -> Almanac.ekdelr(h, s2, 1)) === :invalidtype
+    @test alm_kind(() -> Almanac.ekacei(h, s2, 1, "K", [1], false)) === :indexoutofrange
+    @test alm_kind(() -> Almanac.ekbseg(h, "T", ["A", "B"], one)) === :invalidcount
     # Regression: entry sizes whose sum wraps, and vectors indexed from 0, threw raw errors
     # and left the fast load that could then not be finished.
     s3, r3 = Almanac.ekifld(h, "C", 2, ["V"], ["DATATYPE = INTEGER, SIZE = VARIABLE"])
-    @test neo_kind(() -> Almanac.ekacli(h, s3, "V", [1, 2], [2^62, 2^62], falses(2), r3)) === :invalidcount
+    @test alm_kind(() -> Almanac.ekacli(h, s3, "V", [1, 2], [2^62, 2^62], falses(2), r3)) === :invalidcount
     @test_throws ArgumentError Almanac.ekacli(h, s3, "V", [1, 2], ZeroBased([1, 1]), falses(2), r3)
     # Regression: a size below typemin(Int32) gave a raw InexactError.
-    @test neo_kind(() -> Almanac.ekacli(h, s3, "V", [1, 2], [-1.0e300, 1.0], falses(2), r3)) === :invalidcount
+    @test alm_kind(() -> Almanac.ekacli(h, s3, "V", [1, 2], [-1.0e300, 1.0], falses(2), r3)) === :invalidcount
     # Regression: entry sizes of type Float64 gave a raw MethodError.
     Almanac.ekacli(h, s3, "V", [1, 2], [1.0, 1.0], falses(2), r3)
     Almanac.ekffld(h, s3, r3)
     ekcls(h)
-    @test neo_kind(() -> Almanac.ekopn(path, "OWN")) === :fileopenfail
+    @test alm_kind(() -> Almanac.ekopn(path, "OWN")) === :fileopenfail
     hr = c_ekopr(path)
     @test c_eknseg(hr) == 3
     @test c_ekrcei(hr, 1, 3, "K") == ([3], false)
@@ -1195,10 +1195,10 @@ group("EK write: input checks give the errors of CSPICE") do
         ]
     )
     words = (copy(hv.chars), copy(hv.dps), copy(hv.ints))
-    @test neo_kind(() -> Almanac.ekacli(hv, sv, "I", [1, 2, 3, 4], [2, 0, 2], falses(3), rv)) === :badsubscript
-    @test neo_kind(() -> Almanac.ekacld(hv, sv, "D", [1.0, 2, 3, 4], [2, -1, 3], falses(3), rv)) === :badsubscript
-    @test neo_kind(() -> Almanac.ekaclc(hv, sv, "C", ["a", "b", "c", "d"], [2, -1, 3], falses(3), rv)) === :outofrange
-    @test neo_kind(() -> Almanac.ekacli(hv, sv, "I", [1, 2, 3, 4], [-1, 2, 2], [true, false, false], rv)) === :invalidcount
+    @test alm_kind(() -> Almanac.ekacli(hv, sv, "I", [1, 2, 3, 4], [2, 0, 2], falses(3), rv)) === :badsubscript
+    @test alm_kind(() -> Almanac.ekacld(hv, sv, "D", [1.0, 2, 3, 4], [2, -1, 3], falses(3), rv)) === :badsubscript
+    @test alm_kind(() -> Almanac.ekaclc(hv, sv, "C", ["a", "b", "c", "d"], [2, -1, 3], falses(3), rv)) === :outofrange
+    @test alm_kind(() -> Almanac.ekacli(hv, sv, "I", [1, 2, 3, 4], [-1, 2, 2], [true, false, false], rv)) === :invalidcount
     @test (hv.chars, hv.dps, hv.ints) == words
     # A null row of size 0 and an empty character entry are valid, as in CSPICE.
     Almanac.ekacli(hv, sv, "I", [1, 2, 3, 4], [2, 0, 2], [false, true, false], rv)
@@ -1228,7 +1228,7 @@ group("EK write: a new record has no entries until they are written") do
     kinds = Dict{String, Any}()
     paths = Dict{String, String}()
     for (e, w, rdi, rdc) in (("c", EKW_C, c_ekrcei, c_ekrcec), ("n", EKW_N, ekrcei, ekrcec))
-        kind = e == "c" ? c_kind : neo_kind
+        kind = e == "c" ? c_kind : alm_kind
         paths[e] = joinpath(dir, "$(e)_new.bes")
         h = w.ekopn(paths[e], "NEW", 0)
         segno = w.ekbseg(h, "T", [c.name for c in cols], [ekdecl(c) for c in cols])
@@ -1251,11 +1251,11 @@ group("EK write: a new record has no entries until they are written") do
     # unwritten.
     h = ekopw(cp(paths["n"], joinpath(dir, "n_range.bes")))
     r = ekappr(h, 1)
-    @test neo_kind(() -> ekacei(h, 1, r, "I", [2^31], false)) === :valueoutofrange
+    @test alm_kind(() -> ekacei(h, 1, r, "I", [2^31], false)) === :valueoutofrange
     # Regressions: a fraction and a string gave InexactError and MethodError.
-    @test neo_kind(() -> ekacei(h, 1, r, "I", [1.5], false)) === :valueoutofrange
-    @test neo_kind(() -> ekacei(h, 1, r, "I", ["x"], false)) === :badarg
-    @test neo_kind(() -> ekrcei(h, 1, r, "I")) === :uninitializedvalue
+    @test alm_kind(() -> ekacei(h, 1, r, "I", [1.5], false)) === :valueoutofrange
+    @test alm_kind(() -> ekacei(h, 1, r, "I", ["x"], false)) === :badarg
+    @test alm_kind(() -> ekrcei(h, 1, r, "I")) === :uninitializedvalue
     dascls(h)
     @test ekw_diff(paths["c"], paths["n"])[1] == 0
     nent, bad = ekw_read_check(paths["n"], [EKSegSpec("T", cols, rows, false)])

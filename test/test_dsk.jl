@@ -221,18 +221,18 @@ function dsk_part_1(env)
             @test c3 === n3
         end
         cpath = c_write_dsk(joinpath(dir, "c_$name.bds"), specs; ncomch = 300, comments)
-        npath = neo_write_dsk(
+        npath = alm_write_dsk(
             joinpath(dir, "n_$name.bds"), specs; ncomch = 300, comments,
             ctx = wctx
         )
         files[name] = (cpath, npath)
         ci, cd, _ = c_das_data(cpath)
-        ni, nd, _ = neo_das_data(npath)
+        ni, nd, _ = alm_das_data(npath)
         @test ci == ni
         @test bits_equal(cd, nd)
         @test c_das_data(npath)[1] == ci                    # CSPICE reads the Almanac file
         @test bits_equal(c_das_data(npath)[2], cd)
-        @test neo_das_data(cpath)[1] == ci                  # and the reverse
+        @test alm_das_data(cpath)[1] == ci                  # and the reverse
         bc = read(cpath)
         bn = read(npath)
         @test length(bc) == length(bn)
@@ -256,9 +256,9 @@ function dsk_part_1(env)
     )
     # A file without the vertex-plate list.
     c0 = c_write_dsk(joinpath(dir, "c_novtl.bds"), specs_a[1:2]; makvtl = false)
-    n0 = neo_write_dsk(joinpath(dir, "n_novtl.bds"), specs_a[1:2]; makvtl = false, ctx = wctx)
-    @test c_das_data(c0)[1] == neo_das_data(n0)[1]
-    @test bits_equal(c_das_data(c0)[2], neo_das_data(n0)[2])
+    n0 = alm_write_dsk(joinpath(dir, "n_novtl.bds"), specs_a[1:2]; makvtl = false, ctx = wctx)
+    @test c_das_data(c0)[1] == alm_das_data(n0)[1]
+    @test bits_equal(c_das_data(c0)[2], alm_das_data(n0)[2])
     return nothing
 end
 
@@ -401,7 +401,7 @@ function dsk_part_3(env)
         # the vertex in the voxel from which `count` voxels of the ray are in the grid
         from(count) = V3(voxori[1] + (n1 - count + 0.5) * voxsiz, 0.5002, 0.5002)
         for (vtx, kind) in ((V3(-5.0, 0.5002, 0.5002), :arraytoosmall), (from(50_000), :arraytoosmall), (from(49_999), :none))
-            @test (vtx, neo_kind(() -> dskx02(lh, ld, vtx, dirx))) ==
+            @test (vtx, alm_kind(() -> dskx02(lh, ld, vtx, dirx))) ==
                 (vtx, kind) == (vtx, c_kind(() -> c_dskx02(lch, lcd, vtx, dirx)))
         end
         @test dskx02(lh, ld, from(49_999), dirx) === nothing && !c_dskx02(lch, lcd, from(49_999), dirx)[1]
@@ -466,12 +466,12 @@ function dsk_plate_buffer(dir)
         kinds = [c_kind(() -> c_dskx02(ch, cd, v, r)) for (v, r) in cases]
         @test (kinds[1], kinds[3]) == (:arraytoosmall, :arraytoosmall) && kinds[2] === :none
         @test any(==(:none), kinds[4:end]) && any(==(:arraytoosmall), kinds[4:end])
-        @test [neo_kind(() -> dskx02(h, d, v, r)) for (v, r) in cases] == kinds
+        @test [alm_kind(() -> dskx02(h, d, v, r)) for (v, r) in cases] == kinds
         @test dskx02(h, d, cases[2][1], mx_) == c_dskx02(ch, cd, cases[2][1], mx_)[2:3]
         # A loaded segment bounds the plates of the rest of the ray by its largest lists.
-        ctx = neo_context([path])
+        ctx = alm_context([path])
         seg = KernelSet(ctx).dsk[Int32(499)][1]
-        @test [neo_kind(() -> dskx02(ctx, seg, v, r)) for (v, r) in cases] == kinds
+        @test [alm_kind(() -> dskx02(ctx, seg, v, r)) for (v, r) in cases] == kinds
         # Regression: a header with grid extents of zero gives no bound (and no write past
         # the bound list) at load; `dskx02` reports the header when the segment is used.
         hd = seg.hdr
@@ -679,14 +679,14 @@ function dsk_part_6(env)
     @test isapprox(pltvol(ev, ep), 4 / 3 * pi * 3.0 * 2.5 * 2.0; rtol = 2.0e-2)
     @test pltvol(cube_shape(1.0)...) ≈ 8.0 && pltar(cube_shape(1.0)...) ≈ 24.0
     @test pltar(ev, P3[]) == 0.0
-    @test neo_kind(() -> pltar(ev[1:2], [P3(1, 2, 1)])) === :toofewvertices
-    @test neo_kind(() -> pltar(ev, [P3(1, 2, 0)])) === :indexoutofrange
-    @test neo_kind(() -> pltar(ev, [[1.5, 2.0, 3.0]])) === :badarg
-    @test neo_kind(() -> pltvol(ev[1:3], ep[1:4])) === :toofewvertices
-    @test neo_kind(() -> pltvol(ev, ep[1:3])) === :toofewplates
-    @test neo_kind(() -> pltvol(ev, [P3(1, 2, 3), P3(1, 2, 3), P3(1, 2, 3), P3(1, 2, length(ev) + 1)])) === :indexoutofrange
-    @test neo_kind(() -> pltnrm([1.0, 2.0], ev[1], ev[2])) === :badarg
-    @test neo_kind(() -> pltexp([ev[1], ev[2]], 0.1)) === :badarg
+    @test alm_kind(() -> pltar(ev[1:2], [P3(1, 2, 1)])) === :toofewvertices
+    @test alm_kind(() -> pltar(ev, [P3(1, 2, 0)])) === :indexoutofrange
+    @test alm_kind(() -> pltar(ev, [[1.5, 2.0, 3.0]])) === :badarg
+    @test alm_kind(() -> pltvol(ev[1:3], ep[1:4])) === :toofewvertices
+    @test alm_kind(() -> pltvol(ev, ep[1:3])) === :toofewplates
+    @test alm_kind(() -> pltvol(ev, [P3(1, 2, 3), P3(1, 2, 3), P3(1, 2, 3), P3(1, 2, length(ev) + 1)])) === :indexoutofrange
+    @test alm_kind(() -> pltnrm([1.0, 2.0], ev[1], ev[2])) === :badarg
+    @test alm_kind(() -> pltexp([ev[1], ev[2]], 0.1)) === :badarg
     return nothing
 end
 
@@ -729,10 +729,10 @@ function dsk_part_7(env)
             "", 499, Ref{Cint}(0), Ref{Cint}(0)
         )
     )
-    @test neo_kind(() -> srfscc(ctx, "", 499)) === :emptystring === c_empty
-    @test neo_kind(() -> srfs2c(ctx, "", "MARS")) === :emptystring
-    @test neo_kind(() -> srfs2c(ctx, "ROUGH", "")) === :emptystring
-    @test neo_kind(() -> srfcss(ctx, 1, "")) === :emptystring
+    @test alm_kind(() -> srfscc(ctx, "", 499)) === :emptystring === c_empty
+    @test alm_kind(() -> srfs2c(ctx, "", "MARS")) === :emptystring
+    @test alm_kind(() -> srfs2c(ctx, "ROUGH", "")) === :emptystring
+    @test alm_kind(() -> srfcss(ctx, 1, "")) === :emptystring
     # A context without the variables has no names; a bad map is an error.
     empty = SpiceContext()
     @test srfc2s(empty, 1, 499) == ("1", false) && srfscc(empty, "ROUGH", 499) === nothing
@@ -750,7 +750,7 @@ function dsk_part_7(env)
                 "X", 499, Ref{Cint}(0), Ref{Cint}(0)
             )
         )
-        return neo_kind(() -> srfscc(c, "X", 499)), neo_kind(() -> srfc2s(c, 1, 499)), ck
+        return alm_kind(() -> srfscc(c, "X", 499)), alm_kind(() -> srfc2s(c, 1, 499)), ck
     end
     for (text, kind) in (
             ("NAIF_SURFACE_NAME = ( 'A' )", :badsurfacemap),
@@ -853,12 +853,12 @@ function dsk_part_8(env)
             ("DSK/UNPRIORITIZED/SURFACES = 99", "MARS", "IAU_MARS"),
             ("DSK/UNPRIORITIZED/SURFACES = 3", "MARS", "IAU_MARS"),
         )
-        nk = neo_kind(() -> latsrf(ctx, method, target, 0.0, fixref, [[0.1, 0.2]]))
+        nk = alm_kind(() -> latsrf(ctx, method, target, 0.0, fixref, [[0.1, 0.2]]))
         ck = c_latsrf_kind(method, target, fixref)
         @test (method, nk) == (method, ck)
     end
     # Regression: a pair with three components is a `SpiceError` of kind `badarg`.
-    @test neo_kind(() -> latsrf(ctx, "ELLIPSOID", "MARS", 0.0, "IAU_MARS", [[0.1, 0.2, 0.3]])) === :badarg
+    @test alm_kind(() -> latsrf(ctx, "ELLIPSOID", "MARS", 0.0, "IAU_MARS", [[0.1, 0.2, 0.3]])) === :badarg
     on = c_latsrf("ELLIPSOID", "MARS", 0.0, "IAU_MARS", [[0.3, 0.4]])[1]
     for (method, p) in (
             ("ELLIPSOID", on * 1.01), ("ELLIPSOID", on * (1 + 1.0e-9)),
@@ -866,10 +866,10 @@ function dsk_part_8(env)
             ("DSK/UNPRIORITIZED/SURFACES = 1", on * 0.99),
             ("DSK/UNPRIORITIZED/SURFACES = 3", V3(5.0, 0.0, 0.0)),
         )
-        nk = neo_kind(() -> srfnrm(ctx, method, "MARS", 0.0, "IAU_MARS", [p]))
+        nk = alm_kind(() -> srfnrm(ctx, method, "MARS", 0.0, "IAU_MARS", [p]))
         @test (method, nk) == (method, c_srfnrm_kind(method, "MARS", "IAU_MARS", p))
     end
-    @test neo_kind(() -> latsrf(ctx, "ELLIPSOID", "EARTH", 0.0, "IAU_EARTH", [[0.1, 0.2]])) !== :none
+    @test alm_kind(() -> latsrf(ctx, "ELLIPSOID", "EARTH", 0.0, "IAU_EARTH", [[0.1, 0.2]])) !== :none
     # Regression: four radii give ARRAYTOOSMALL, as `bodvcd` does (`zzbodvcd` has room for 3
     # values).
     four = SpiceContext()
@@ -877,9 +877,9 @@ function dsk_part_8(env)
     p402 = V3(1.0, 0.0, 0.0)
     try
         SPICE.pdpool("BODY402_RADII", [1.0, 1.0, 1.0, 1.0])
-        @test neo_kind(() -> latsrf(four, "ELLIPSOID", "DEIMOS", 0.0, "IAU_DEIMOS", [[0.1, 0.2]])) ===
+        @test alm_kind(() -> latsrf(four, "ELLIPSOID", "DEIMOS", 0.0, "IAU_DEIMOS", [[0.1, 0.2]])) ===
             :arraytoosmall === c_latsrf_kind("ELLIPSOID", "DEIMOS", "IAU_DEIMOS")
-        @test neo_kind(() -> srfnrm(four, "ELLIPSOID", "DEIMOS", 0.0, "IAU_DEIMOS", [p402])) ===
+        @test alm_kind(() -> srfnrm(four, "ELLIPSOID", "DEIMOS", 0.0, "IAU_DEIMOS", [p402])) ===
             :arraytoosmall === c_srfnrm_kind("ELLIPSOID", "DEIMOS", "IAU_DEIMOS", p402)
     finally
         SPICE.dvpool("BODY402_RADII")
@@ -905,11 +905,11 @@ function dsk_part_8(env)
     fresh(f) = (SPICE.unload(fpath); SPICE.furnsh(fpath); f())
     SPICE.furnsh(fpath)
     try
-        @test neo_kind(() -> latsrf(bad, fm, "DEIMOS", 0.0, "IAU_DEIMOS", [[0.1, 0.2]])) ===
+        @test alm_kind(() -> latsrf(bad, fm, "DEIMOS", 0.0, "IAU_DEIMOS", [[0.1, 0.2]])) ===
             :noframedata === fresh(() -> c_latsrf_kind(fm, "DEIMOS", "IAU_DEIMOS"))
-        @test neo_kind(() -> dskxsi(bad, false, 402, [9], 0.0, "IAU_DEIMOS", fv, -fv)) ===
+        @test alm_kind(() -> dskxsi(bad, false, 402, [9], 0.0, "IAU_DEIMOS", fv, -fv)) ===
             :noframeinfo === fresh(() -> c_kind(() -> c_dskxsi("DEIMOS", [9], 0.0, "IAU_DEIMOS", fv, -fv)))
-        @test neo_kind(() -> srfnrm(bad, fm, "DEIMOS", 0.0, "IAU_DEIMOS", [fp])) ===
+        @test alm_kind(() -> srfnrm(bad, fm, "DEIMOS", 0.0, "IAU_DEIMOS", [fp])) ===
             :noframeinfo === fresh(() -> c_srfnrm_kind(fm, "DEIMOS", "IAU_DEIMOS", fp))
     finally
         SPICE.unload(fpath)
@@ -924,14 +924,14 @@ function dsk_part_9(env)
     for k in 1:6
         @test dskgtl(ctx, k) === c_dskgtl(k)
     end
-    @test neo_kind(() -> dskgtl(ctx, 0)) === :indexoutofrange === c_kind(() -> ccall((:dskgtl_c, DSKLIB), Cvoid, (Cint, Ref{Float64}), 0, Ref(0.0)))
-    @test neo_kind(() -> dskgtl(ctx, 7)) === :indexoutofrange
-    @test neo_kind(() -> dskstl(ctx, 0, 1.0)) === :indexoutofrange
-    @test neo_kind(() -> dskstl(ctx, 5, 1.0)) === :immutablevalue === c_kind(() -> ccall((:dskstl_c, DSKLIB), Cvoid, (Cint, Float64), 5, 1.0))
-    @test neo_kind(() -> dskstl(ctx, 6, 1.0)) === :immutablevalue
+    @test alm_kind(() -> dskgtl(ctx, 0)) === :indexoutofrange === c_kind(() -> ccall((:dskgtl_c, DSKLIB), Cvoid, (Cint, Ref{Float64}), 0, Ref(0.0)))
+    @test alm_kind(() -> dskgtl(ctx, 7)) === :indexoutofrange
+    @test alm_kind(() -> dskstl(ctx, 0, 1.0)) === :indexoutofrange
+    @test alm_kind(() -> dskstl(ctx, 5, 1.0)) === :immutablevalue === c_kind(() -> ccall((:dskstl_c, DSKLIB), Cvoid, (Cint, Float64), 5, 1.0))
+    @test alm_kind(() -> dskstl(ctx, 6, 1.0)) === :immutablevalue
     # A large plate expansion and segment margin change the intercepts alike in both
     # engines.
-    other = neo_context(loadlist)
+    other = alm_context(loadlist)
     vtx = V3[]; dirs = V3[]
     for k in 1:nsample(1000, 3000)
         v, d = dsk_ray(rng, 4, shape_w)
@@ -952,7 +952,7 @@ function dsk_part_9(env)
         @test dskgtl(other, 1) == 1.0e-10 && dskgtl(other, 2) == 1.0e-8
         on = c_latsrf("ELLIPSOID", "MARS", 0.0, "IAU_MARS", [[0.3, 0.4]])[1] * (1 + 1.0e-5)
         @test srfnrm(ctx, "ELLIPSOID", "MARS", 0.0, "IAU_MARS", [on]) == c_srfnrm("ELLIPSOID", "MARS", 0.0, "IAU_MARS", [on])
-        @test neo_kind(() -> srfnrm(other, "ELLIPSOID", "MARS", 0.0, "IAU_MARS", [on])) === :pointnotonsurface
+        @test alm_kind(() -> srfnrm(other, "ELLIPSOID", "MARS", 0.0, "IAU_MARS", [on])) === :pointnotonsurface
     finally
         for (k, val) in ((1, 1.0e-10), (2, 1.0e-8), (4, 1.0e-7))
             c_dskstl(k, val)
@@ -977,27 +977,27 @@ function dsk_part_10(env)
     @test kdata(ctx, 4, "DSK") === nothing
     @test kinfo(ctx, files[:b][1])[1] == "DSK" == SPICE.kinfo(files[:b][1])[1]
     @test getfat(files[:a][2]) == ("DAS", "DSK")
-    c2 = neo_context(loadlist)
+    c2 = alm_context(loadlist)
     v = V3(10.0, 1.0, 2.0)
     xpt, seg, plid = dskxsi(c2, false, 499, [5], 0.0, "IAU_MARS", v, -v)
     unload(c2, files[:b][1])
     @test ktotal(c2, "DSK") == 2
-    @test neo_kind(() -> dskxsi(c2, false, 499, [5], 0.0, "IAU_MARS", v, -v)) === :dskdatanotfound
-    @test neo_kind(() -> dskv02(c2, seg, 1, 1)) === :nosuchhandle
+    @test alm_kind(() -> dskxsi(c2, false, 499, [5], 0.0, "IAU_MARS", v, -v)) === :dskdatanotfound
+    @test alm_kind(() -> dskv02(c2, seg, 1, 1)) === :nosuchhandle
     @test dskxsi(c2, false, 499, [1], 0.0, "IAU_MARS", v, -v) == dskxsi(ctx, false, 499, [1], 0.0, "IAU_MARS", v, -v)
     # A later file has priority only through the order of the search: the same file
     # loaded twice gives the same answers.
     furnsh(c2, files[:b][2])
     @test dskxsi(c2, false, 499, [5], 0.0, "IAU_MARS", v, -v)[1] == xpt
     # Regression: a segment of an unloaded file read the file loaded at its place.
-    c3 = neo_context([tk, spk, files[:b][1]])
+    c3 = alm_context([tk, spk, files[:b][1]])
     seg3 = dskxsi(c3, false, 499, [5], 0.0, "IAU_MARS", v, -v)[2]
     unload(c3, files[:b][1])
     furnsh(c3, cp(files[:b][1], joinpath(dir, "b_copy.bds"); force = true))
-    @test neo_kind(() -> dskv02(c3, seg3, 1, 1)) === :nosuchhandle
+    @test alm_kind(() -> dskv02(c3, seg3, 1, 1)) === :nosuchhandle
     unload(c2, files[:a][1])
     unload(c2, files[:b][2])
-    @test neo_kind(() -> dskxsi(c2, false, 499, (), 0.0, "IAU_MARS", v, -v)) === :nodsksegments
+    @test alm_kind(() -> dskxsi(c2, false, 499, (), 0.0, "IAU_MARS", v, -v)) === :nodsksegments
     kclear(c2)
     @test ktotal(c2, "DSK") == 0
     # Regression: segments with equal entry distances are searched in the order of
@@ -1010,7 +1010,7 @@ function dsk_part_10(env)
         402, srf, 2, "IAU_DEIMOS", 3, Float64[], (-1.0, xmax, -1.0, 1.0), -1.0e9, 1.0e9,
         1.0, 1, sq, sqp
     )
-    tpath = neo_write_dsk(
+    tpath = alm_write_dsk(
         joinpath(dir, "ties.bds"),
         [box(14, 8.0), box(13, 9.5), box(12, 9.5), box(11, 9.0)]; ctx = wctx
     )
@@ -1046,7 +1046,7 @@ function dsk_part_11(env)
             ("MARS", (), "IAU_MARS", v, V3(0.0, 0.0, 0.0), false),
             ("MARS", [1], "IAU_MARS", V3(0.0, 0.0, 0.0), V3(0.0, 0.0, 0.0), false),
         )
-        nk = neo_kind(() -> dskxsi(ctx, pri, target, srf, 0.0, fixref, vtx, d))
+        nk = alm_kind(() -> dskxsi(ctx, pri, target, srf, 0.0, fixref, vtx, d))
         @test (target, fixref, nk) == (target, fixref, c_xsi_kind(target, srf, fixref, vtx, d; pri))
     end
     # dskxsi_ and dskxv_ keep the frame ID of a call that fails the frame centre check, and
@@ -1062,19 +1062,19 @@ function dsk_part_11(env)
             @test (name, c_kind(() -> call("IAU_EARTH"))) == (name, :invalidframe)
             @test (name, c_kind(() -> call("IAU_MARS"))) == (name, :framedatanotfound)
         end
-        @test neo_kind(() -> dskxsi(ctx, false, "MARS", (), 0.0, "IAU_EARTH", v, -v)) === :invalidframe
+        @test alm_kind(() -> dskxsi(ctx, false, "MARS", (), 0.0, "IAU_EARTH", v, -v)) === :invalidframe
         @test dskxsi(ctx, false, "MARS", (), 0.0, "IAU_MARS", v, -v)[1] == cx0
-        @test neo_kind(() -> dskxv(ctx, false, "MARS", (), 0.0, "IAU_EARTH", [v], [-v])) === :invalidframe
+        @test alm_kind(() -> dskxv(ctx, false, "MARS", (), 0.0, "IAU_EARTH", [v], [-v])) === :invalidframe
         @test dskxv(ctx, false, "MARS", (), 0.0, "IAU_MARS", [v], [-v])[1][1] == vx0
     finally
         # a change of the pool makes CSPICE look the frame up again
         SPICE.pdpool("ALMANAC_DSK_FRAME_RESET", [0.0])
         SPICE.dvpool("ALMANAC_DSK_FRAME_RESET")
     end
-    @test neo_kind(() -> dskxv(ctx, true, "MARS", (), 0.0, "IAU_MARS", [v], [-v])) === :badpriorityspec
-    @test neo_kind(() -> dskxv(ctx, false, "MARS", (), 0.0, "IAU_MARS", V3[], V3[])) === :invalidcount
-    @test neo_kind(() -> dskxv(ctx, false, "MARS", (), 0.0, "IAU_MARS", [v, v], [-v])) === :badarg
-    @test neo_kind(() -> dskxsi(ctx, false, "MARS", (), 0.0, "IAU_MARS", [1.0, 2.0], -v)) === :badarg
+    @test alm_kind(() -> dskxv(ctx, true, "MARS", (), 0.0, "IAU_MARS", [v], [-v])) === :badpriorityspec
+    @test alm_kind(() -> dskxv(ctx, false, "MARS", (), 0.0, "IAU_MARS", V3[], V3[])) === :invalidcount
+    @test alm_kind(() -> dskxv(ctx, false, "MARS", (), 0.0, "IAU_MARS", [v, v], [-v])) === :badarg
+    @test alm_kind(() -> dskxsi(ctx, false, "MARS", (), 0.0, "IAU_MARS", [1.0, 2.0], -v)) === :badarg
 
     path = files[:a][1]
     h = dasopr(path)
@@ -1104,12 +1104,12 @@ function dsk_part_11(env)
             (1, 1, 0), (9, 1, -1), (0, 1, 1), (15, 1, 1), (9, 0, 1),
             (9, 3 * np + 1, 1), (4, 4, 1), (14, 100000, 1), (5, 0, 1),
         )
-        @test (item, start, neo_kind(() -> dski02(h, d, item, start, room))) == (item, start, c_i02_kind(item, start, room))
+        @test (item, start, alm_kind(() -> dski02(h, d, item, start, room))) == (item, start, c_i02_kind(item, start, room))
     end
     # Item 1 (the number of vertices) has one element. For a start index above 1 CSPICE
     # gives INDEXOUTOFRANGE, DASNOSUCHADDRESS or no error, depending on earlier calls;
     # Almanac always gives the first, and CSPICE is not asked.
-    @test neo_kind(() -> dski02(h, d, 1, 2, 1)) === :indexoutofrange
+    @test alm_kind(() -> dski02(h, d, 1, 2, 1)) === :indexoutofrange
     # Regression: a start of another integer type than Int gave a raw MethodError.
     @test dski02(h, d, 9, UInt(2), 3) == dski02(h, d, 9, 2, 3)
     @test dskd02(h, d, 19, Int128(2), 3) == dskd02(h, d, 19, 2, 3)
@@ -1117,20 +1117,20 @@ function dsk_part_11(env)
             (19, 1, 0), (14, 1, 1), (20, 1, 1), (19, 0, 1), (19, 3 * nv + 1, 1),
             (15, 25, 1), (16, 7, 1), (17, 4, 1), (18, 2, 1),
         )
-        @test (item, start, neo_kind(() -> dskd02(h, d, item, start, room))) == (item, start, c_d02_kind(item, start, room))
+        @test (item, start, alm_kind(() -> dskd02(h, d, item, start, room))) == (item, start, c_d02_kind(item, start, room))
     end
-    @test neo_kind(() -> dskv02(h, d, 0, 1)) === :indexoutofrange
-    @test neo_kind(() -> dskv02(h, d, nv + 1, 1)) === :indexoutofrange
-    @test neo_kind(() -> dskp02(h, d, np + 1, 1)) === :indexoutofrange
-    @test neo_kind(() -> dskp02(h, d, 1, 0)) === :valueoutofrange
-    @test neo_kind(() -> dskn02(h, d, 0)) === :indexoutofrange
-    @test neo_kind(() -> dskn02(h, d, np + 1)) === :indexoutofrange
-    @test neo_kind(() -> dskx02(h, d, v, V3(0.0, 0.0, 0.0))) === :rayiszerovector
+    @test alm_kind(() -> dskv02(h, d, 0, 1)) === :indexoutofrange
+    @test alm_kind(() -> dskv02(h, d, nv + 1, 1)) === :indexoutofrange
+    @test alm_kind(() -> dskp02(h, d, np + 1, 1)) === :indexoutofrange
+    @test alm_kind(() -> dskp02(h, d, 1, 0)) === :valueoutofrange
+    @test alm_kind(() -> dskn02(h, d, 0)) === :indexoutofrange
+    @test alm_kind(() -> dskn02(h, d, np + 1)) === :indexoutofrange
+    @test alm_kind(() -> dskx02(h, d, v, V3(0.0, 0.0, 0.0))) === :rayiszerovector
     @test dskv02(h, d, nv, 5) == [shape_e[1][nv]] && dskp02(h, d, np, 5) == [shape_e[2][np]]
     c_dascls(ch)
     dascls(h)
-    @test neo_kind(() -> dskz02(h, d)) === :dasnosuchhandle
-    @test neo_kind(() -> dskgd(h, d)) === :dasnosuchhandle
+    @test alm_kind(() -> dskz02(h, d)) === :dasnosuchhandle
+    @test alm_kind(() -> dskgd(h, d)) === :dasnosuchhandle
     # Files that are not DSK files.
     gen = joinpath(dir, "notdsk.das")
     w = dasonw(gen, "TEST", "x", 0)
@@ -1144,13 +1144,13 @@ function dsk_part_11(env)
             )
         )
     )
-    @test neo_kind(() -> dskobj(gen)) === :invalidfiletype === c_obj_kind(gen)
-    @test neo_kind(() -> dskobj(tk)) === :invalidarchtype === c_obj_kind(tk)
-    @test neo_kind(() -> dskobj(spk)) === :invalidarchtype === c_obj_kind(spk)
-    @test neo_kind(() -> dsksrf(gen, 499)) === :invalidfiletype
-    @test neo_kind(() -> dskobj(joinpath(dir, "missing.bds"))) === :filenotfound
+    @test alm_kind(() -> dskobj(gen)) === :invalidfiletype === c_obj_kind(gen)
+    @test alm_kind(() -> dskobj(tk)) === :invalidarchtype === c_obj_kind(tk)
+    @test alm_kind(() -> dskobj(spk)) === :invalidarchtype === c_obj_kind(spk)
+    @test alm_kind(() -> dsksrf(gen, 499)) === :invalidfiletype
+    @test alm_kind(() -> dskobj(joinpath(dir, "missing.bds"))) === :filenotfound
     c = SpiceContext()
-    @test neo_kind(() -> furnsh(c, gen)) !== :none && ktotal(c) == 0
+    @test alm_kind(() -> furnsh(c, gen)) !== :none && ktotal(c) == 0
     return nothing
 end
 
@@ -1165,7 +1165,7 @@ function dsk_part_12(env)
     nmi2(;
         finscl = s.finscl, corscl = s.corscl, worksz = z.worksz, voxpsz = z.voxpsz, voxlsz = z.voxlsz,
         spxisz = index_spxisz(s), verts = s.verts, plates = s.plates
-    ) = neo_kind(
+    ) = alm_kind(
         () -> dskmi2(
             verts,
             plates, finscl, corscl, worksz, voxpsz, voxlsz, true, spxisz
@@ -1201,18 +1201,18 @@ function dsk_part_12(env)
         nd, ni = dskmi2(v, s.plates, s.finscl, s.corscl, z.worksz, z.voxpsz, z.voxlsz, true, index_spxisz(s))
         @test isequal(nd, cd) && ni == ci
         # At this pole vertex `nearpt` of both stops on a zero denominator.
-        @test neo_kind(() -> dskrb2(v, s.plates, 4, [3.0, 0.1])) ===
+        @test alm_kind(() -> dskrb2(v, s.plates, 4, [3.0, 0.1])) ===
             c_kind(() -> c_dskrb2(v, s.plates, 4, [3.0, 0.1, zeros(8)...])) === :bug
     end
     @test nmi2(verts = s.verts[1:2], plates = [P3(1, 2, 1)]) === :badvertexcount
     @test nmi2(plates = P3[]) === :badplatecount
     @test nmi2(plates = [P3(1, 2, length(s.verts) + 1)]) === :badvertexindex
-    @test neo_kind(() -> dskrb2(s.verts, s.plates, 2, zeros(10))) === :notsupported
-    @test neo_kind(() -> dskrb2(s.verts, s.plates, 4, [-1.0, 0.1])) === :valueoutofrange
-    @test neo_kind(() -> dskrb2(s.verts, s.plates, 4, [1.0, 1.0])) === :valueoutofrange
+    @test alm_kind(() -> dskrb2(s.verts, s.plates, 2, zeros(10))) === :notsupported
+    @test alm_kind(() -> dskrb2(s.verts, s.plates, 4, [-1.0, 0.1])) === :valueoutofrange
+    @test alm_kind(() -> dskrb2(s.verts, s.plates, 4, [1.0, 1.0])) === :valueoutofrange
     # Regressions: a short corpar or a plate of two or of fractional numbers gave raw errors.
     @test dskrb2(s.verts, s.plates, 4, [3.0]) == dskrb2(s.verts, s.plates, 4, [3.0, 0.0])
-    @test neo_kind(() -> dskrb2(s.verts, [[1, 2]], 3, zeros(10))) === :badarg
+    @test alm_kind(() -> dskrb2(s.verts, [[1, 2]], 3, zeros(10))) === :badarg
     @test nmi2(plates = [[1.5, 2.0, 3.0]]) === :badarg
 
     function w02_kinds(;
@@ -1233,7 +1233,7 @@ function dsk_part_12(env)
         )
         c_dskcls(ch)
         nh = dskopn(pn, "x", 0)
-        nk = neo_kind(
+        nk = alm_kind(
             () -> dskw02(
                 wctx, nh, s.center, s.surfid, dclass, frame, corsys, corpar,
                 bounds..., mn, mx, first, last, s.verts, plates, ixd, ixi
@@ -1241,7 +1241,7 @@ function dsk_part_12(env)
         )
         dskcls(nh)
         # After a failed call the file has no segment in both engines.
-        same = c_das_data(pc)[1] == neo_das_data(pn)[1]
+        same = c_das_data(pc)[1] == alm_das_data(pn)[1]
         return nk, ck, same
     end
     tp = 2pi
@@ -1277,7 +1277,7 @@ function dsk_part_12(env)
     end
     @test nerr >= 30
     h = dasopr(files[:a][1])
-    @test neo_kind(
+    @test alm_kind(
         () -> dskw02(
             wctx, h, 499, 1, 1, "IAU_MARS", 1, zeros(10), s.bounds..., mn3, mx3,
             0.0, 1.0, s.verts, s.plates, spaixd, spaixi
@@ -1291,7 +1291,7 @@ function dsk_part_12(env)
     h = dasopr(ro)
     ch = c_dasopr(ro)
     try
-        @test neo_kind(
+        @test alm_kind(
                 () -> dskw02(
                     wctx, h, s.center, s.surfid, s.dclass, "NO_SUCH_FRAME", s.corsys, zeros(10),
                     s.bounds..., mn3, mx3, s.first, s.last, s.verts, s.plates, spaixd, spaixi
@@ -1300,7 +1300,7 @@ function dsk_part_12(env)
                 () -> c_dskw02(ch, s, mn3, mx3, spaixd, Cint.(spaixi); frame = "NO_SUCH_FRAME")
             )
         # Regression: an ID outside 32 bits is :badarg, as in the other segment writers.
-        @test neo_kind(
+        @test alm_kind(
             () -> dskw02(
                 wctx, h, s.center, 2^31, s.dclass, s.frame, s.corsys, zeros(10),
                 s.bounds..., mn3, mx3, s.first, s.last, s.verts, s.plates, spaixd, spaixi
@@ -1316,7 +1316,7 @@ function dsk_part_12(env)
     rm(wide; force = true)
     wh = dskopn(wide, "x", 0)
     before = daslla(wh)
-    w02(plates, ixi) = neo_kind(
+    w02(plates, ixi) = alm_kind(
         () -> dskw02(
             wctx, wh, s.center, s.surfid, s.dclass, s.frame, s.corsys, zeros(10),
             s.bounds..., mn3, mx3, s.first, s.last, s.verts, plates, spaixd, ixi
@@ -1333,8 +1333,8 @@ function dsk_part_12(env)
     @test w02(s.plates, (x = Int.(spaixi); x[1:3] .= 10^8; x)) === :valueoutofrange
     @test daslla(wh) == before
     dskcls(wh)
-    @test neo_kind(() -> dskopn(files[:a][1], "x", 0)) === :fileopenfail
-    @test neo_kind(() -> dskopn(joinpath(dir, "neg.bds"), "x", -1)) === :badrecordcount
+    @test alm_kind(() -> dskopn(files[:a][1], "x", 0)) === :fileopenfail
+    @test alm_kind(() -> dskopn(joinpath(dir, "neg.bds"), "x", -1)) === :badrecordcount
     return nothing
 end
 
@@ -1453,14 +1453,14 @@ function dsk_part_15(env)
         n = 2000
         vtx = [dsk_ray(rng, 1, shape_e)[1] for _ in 1:n]
         dirs = [V3(randn(rng, 3)) * 2.2 - x for x in vtx]
-        ctxA = neo_context(base)
-        ctxB = neo_context([base..., extra])
+        ctxA = alm_context(base)
+        ctxB = alm_context([base..., extra])
         q(c, i) = dskxsi(c, false, 499, (), 60.0, iau, vtx[i], dirs[i])
         key(r) = r === nothing ? nothing : (r[1], r[2].dskdsc.surfce, r[3])
         refA = [key(q(ctxA, i)) for i in 1:n]
         refB = [key(q(ctxB, i)) for i in 1:n]
         @test count(refA .!= refB) > n ÷ 2      # the two snapshots give different answers
-        shared = neo_context(base)
+        shared = alm_context(base)
         bad = Threads.Atomic{Int}(0)
         seenA = Threads.Atomic{Int}(0)
         seenB = Threads.Atomic{Int}(0)
@@ -1534,7 +1534,7 @@ function dsk_part_16(env)
     end
     list = [tk, spk, c_write_dsk(joinpath(dir, "c_partial.bds"), specs)]
     oracle_load(list)
-    ctx = neo_context(list)
+    ctx = alm_context(list)
     ks = KernelSet(ctx)
     n = nsample(1200, 12_000)
     nhit = 0; ndiff = 0; nplate = 0; maxerr = 0.0
@@ -1750,9 +1750,9 @@ function dsk_part_18(env)
     # zzdsksba: the segment without SPK data for the centre of its frame is not used.
     list = [tk, spk, fk, far, alone]
     oracle_load(list)
-    ctx = neo_context(list)
+    ctx = alm_context(list)
     @test c_kind(() -> ray([9])) === :spkinsuffdata
-    @test neo_kind(() -> dskxsi(ctx, false, "MARS", [10], 0.0, "IAU_MARS", v, d)) === :spkinsuffdata ===
+    @test alm_kind(() -> dskxsi(ctx, false, "MARS", [10], 0.0, "IAU_MARS", v, d)) === :spkinsuffdata ===
         c_kind(() -> ray([10]))
     r = dskxsi(ctx, false, "MARS", [9], 0.0, "IAU_MARS", v, d)
     @test r !== nothing && r[1] == want_x
@@ -1760,7 +1760,7 @@ function dsk_part_18(env)
     # zzdskbux, zzdskbun: B takes its own offset, not that of A.
     list = [tk, spk, fk, pair]
     oracle_load(list)
-    ctx = neo_context(list)
+    ctx = alm_context(list)
     @test !ray(Int[])[1]
     @test c_kind(() -> c_srfnrm("DSK/UNPRIORITIZED", "MARS", 0.0, "IAU_MARS", [want_x])) === :pointnotinsegment
     r = dskxsi(ctx, false, "MARS", Int[], 0.0, "IAU_MARS", v, d)
@@ -1777,7 +1777,7 @@ group("12. DSK type 2 against CSPICE") do
     specs_a, specs_b, specs_c = dsk_specs(rng)
     files = Dict{Symbol, NTuple{2, String}}()
     oracle_load([tk, spk])               # the writers need the frame names
-    wctx = neo_context([tk, spk])
+    wctx = alm_context([tk, spk])
     comments = ["DSK test file", "second comment line"]
     env = (; rng, dir, tk, spk, specs_a, specs_b, specs_c, files, wctx, comments)
 
@@ -1796,7 +1796,7 @@ group("12. DSK type 2 against CSPICE") do
     # All files in both engines.
     loadlist = [tk, spk, files[:a][1], files[:b][1], files[:c][1]]
     oracle_load(loadlist)
-    ctx = neo_context(loadlist)
+    ctx = alm_context(loadlist)
     ks = KernelSet(ctx)
     shape_e = (specs_a[1].verts, specs_a[1].plates)
     shape_r = (specs_a[2].verts, specs_a[2].plates)
@@ -1896,8 +1896,8 @@ group("12. DSK type 2 against CSPICE") do
             d = dlabfs(h)
             dasudd(h, d.dbase + k, d.dbase + k, [x])
             dascls(h)
-            c = neo_context([tk, spk, pk])
-            @test neo_kind(() -> subpnt(c, "NADIR/DSK/UNPRIORITIZED", "MARS", 0.0, "IAU_MARS", "NONE", "MARS BARYCENTER")) isa Symbol
+            c = alm_context([tk, spk, pk])
+            @test alm_kind(() -> subpnt(c, "NADIR/DSK/UNPRIORITIZED", "MARS", 0.0, "IAU_MARS", "NONE", "MARS BARYCENTER")) isa Symbol
         end
         # Regression: dskd02 of a segment of data type 3 read past the segment (BoundsError).
         p3 = joinpath(dir, "type3.bds")

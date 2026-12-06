@@ -136,7 +136,7 @@ end
 "Context, epochs, tables and the ray of `sincpt` of the AD groups."
 function ad_setup()
     rng = MersenneTwister(SEED + 61)
-    ctx = neo_context([Kernels.full_set()..., Kernels.GM_TPC])    # GM_TPC for `orbit`
+    ctx = alm_context([Kernels.full_set()..., Kernels.GM_TPC])    # GM_TPC for `orbit`
     epochs = record_safe_epochs(rng, nsample(1, 4); span = 3.0e8)
     t0, t1 = extrema(epochs)
     ad_providers!(ctx, t0 - 1.0e5, t1 + 1.0e5)

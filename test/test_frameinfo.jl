@@ -28,7 +28,7 @@ function oracle_tkfram(id::Integer)
 end
 
 "`tkfram(ctx, id)`, or the kind of the `SpiceError` that it throws."
-neo_tkfram(ctx, id) = try
+alm_tkfram(ctx, id) = try
     tkfram(ctx, id)
 catch e
     e isa Almanac.SpiceError ? e.kind : rethrow()
@@ -59,7 +59,7 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
     for with_objects in (false, true)
         with_objects && push!(set, extra)
         oracle_load(set)
-        ctx = neo_context(set)
+        ctx = alm_context(set)
         label = with_objects ? " (with OBJECT_*_FRAME variables)" : ""
 
         frames = vcat(
@@ -168,7 +168,7 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
             nfound = 0
             for id in (-77900, 31000, 31001, 31002, 31003, 31006, 31007, 1850001, 10013, 5, -5)
                 want = oracle_tkfram(id)
-                got = neo_tkfram(ctx, id)
+                got = alm_tkfram(ctx, id)
                 want isa Tuple || (@test got === want; continue)
                 nfound += 1
                 @test got[2] == want[2]
@@ -226,7 +226,7 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
                 tctx = SpiceContext()
                 lmpool(tctx, lines)
                 want = oracle_tkfram(id)
-                @test want isa Symbol && neo_tkfram(tctx, id) === want
+                @test want isa Symbol && alm_tkfram(tctx, id) === want
                 name = id == -1000 ? "TKA" : "TKB"
                 ccall(
                     (:pxform_c, SPICE.libcspice), Cvoid, (
@@ -236,7 +236,7 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
                 )
                 @test throws_kind(() -> pxform(tctx, name, "J2000", 0.0), cspice_kind())
             end
-            @test neo_tkfram(SpiceContext(), 0) === oracle_tkfram(0) === :zeroframeid
+            @test alm_tkfram(SpiceContext(), 0) === oracle_tkfram(0) === :zeroframeid
         finally
             oracle_load(set)
         end
@@ -244,7 +244,7 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
 
     set = [Kernels.full_set()..., CKFix.frame_kernel(), DynFix.frame_kernel()]
     oracle_load(set)
-    ctx = neo_context(set)
+    ctx = alm_context(set)
     ks = KernelSet(ctx)
 
     # A definition without its center: KERNELVARNOTFOUND in CSPICE (tspice F_CCIFRM).
@@ -382,7 +382,7 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         )
         c2 = SpiceContext()
         lmpool(c2, lines)
-        neo(f) = try
+        alm(f) = try
             f()
         catch e
             e isa Almanac.SpiceError || rethrow()
@@ -407,7 +407,7 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
                     (:frinfo_c, SPICE.libcspice), Cvoid,
                     (Cint, Ref{Cint}, Ref{Cint}, Ref{Cint}, Ref{Cint}), id, o1, o2, o3, o4
                 )
-                @test neo(() -> frinfo(c2, id)) === cspice_kind() !== :none
+                @test alm(() -> frinfo(c2, id)) === cspice_kind() !== :none
             end
             r = zeros(9)
             for name in ("ODD9", "ODD4", "ODD7")
@@ -415,16 +415,16 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
                     (:pxform_c, SPICE.libcspice), Cvoid, (Cstring, Cstring, Cdouble, Ptr{Float64}),
                     name, "J2000", 0.0, r
                 )
-                @test neo(() -> pxform(c2, name, "J2000", 0.0)) === cspice_kind() !== :none
+                @test alm(() -> pxform(c2, name, "J2000", 0.0)) === cspice_kind() !== :none
             end
             ccall(
                 (:ccifrm_c, SPICE.libcspice), Cvoid,
                 (Cint, Cint, Cint, Ref{Cint}, Ptr{UInt8}, Ref{Cint}, Ref{Cint}),
                 4, -990107, 33, Ref{Cint}(0), zeros(UInt8, 33), Ref{Cint}(0), Ref{Cint}(0)
             )
-            @test neo(() -> ccifrm(c2, 4, -990107)) === cspice_kind() === :notranslation
+            @test alm(() -> ccifrm(c2, 4, -990107)) === cspice_kind() === :notranslation
             # `tkfram_` finds the name of a frame with `frmnam_`, not with `ccifrm_`.
-            @test neo_tkfram(c2, -990204) == oracle_tkfram(-990204) == (SMatrix{3, 3}(1.0I), 1)
+            @test alm_tkfram(c2, -990204) == oracle_tkfram(-990204) == (SMatrix{3, 3}(1.0I), 1)
         finally
             foreach(v -> SPICE.dvpool(String(strip(first(split(v, "="))))), lines)
         end
@@ -800,7 +800,7 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         @test throws_kind(() -> et2lst(ctx, 0.0, 1234567, 0.0, "PLANETOCENTRIC"), :cantfindframe)
         # Without `BODY<id>_PM` the sense of rotation is unknown. CSPICE N0067 signals the
         # short message cut to `SPICE(CANTGETROTATIONTYPE`, without its parenthesis.
-        c2 = neo_context([Kernels.LSK, Kernels.DE440S])
+        c2 = alm_context([Kernels.LSK, Kernels.DE440S])
         pcpool(c2, "OBJECT_301_FRAME", ["J2000"])
         @test throws_kind(() -> et2lst(c2, 1.0e8, 301, 0.3, "PLANETOCENTRIC"), :cantgetrotationtype)
         pm = SPICE.gdpool("BODY301_PM")

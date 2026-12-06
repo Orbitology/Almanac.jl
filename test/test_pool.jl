@@ -18,7 +18,7 @@ group(
     have_gm ? push!(set, Kernels.GM_TPC) :
         skip_notice("5. GM values", "missing kernel: " * Kernels.GM_TPC)
     oracle_load(set)
-    ctx = neo_context(set)
+    ctx = alm_context(set)
 
     @apart @testset "every pool variable of CSPICE" begin
         names = oracle_names("*")

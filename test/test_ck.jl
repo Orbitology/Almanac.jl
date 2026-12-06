@@ -92,7 +92,7 @@ function try_or_nothing(f, ::Type{E}) where {E}
         return nothing
     end
 end
-neo_try(f) = try_or_nothing(f, Almanac.SpiceError)
+alm_try(f) = try_or_nothing(f, Almanac.SpiceError)
 oracle_try(f) = try_or_nothing(f, SPICE.SpiceError)
 
 "Random clock value of `case`: inside or just outside the coverage, or exactly a time tag."
@@ -240,7 +240,7 @@ group(
     generated = CKFix.all_kernels()
     set = [Kernels.LSK, Kernels.PCK11, Kernels.DE440S, generated...]
     oracle_load(set)
-    ctx = neo_context(set)
+    ctx = alm_context(set)
     ks = KernelSet(ctx)
     ckpaths = CKFix.ck_files()
 
@@ -448,7 +448,7 @@ group(
                     other == case.frame && continue
                     oracle_frame_reset(case.inst)
                     Rc = oracle_try(() -> SPICE.pxform(other, case.frame, et))
-                    R = neo_try(() -> pxform(ctx, other, case.frame, et))
+                    R = alm_try(() -> pxform(ctx, other, case.frame, et))
                     agree_avail &= (R === nothing) == (Rc === nothing)
                     if R !== nothing && Rc !== nothing
                         navail += 1
@@ -459,7 +459,7 @@ group(
                     end
                     oracle_frame_reset(case.inst)
                     Xc = oracle_try(() -> SPICE.sxform(other, case.frame, et))
-                    X = neo_try(() -> sxform(ctx, other, case.frame, et))
+                    X = alm_try(() -> sxform(ctx, other, case.frame, et))
                     agree_avail &= (X === nothing) == (Xc === nothing)
                     if X !== nothing && Xc !== nothing
                         append!(dsx, abs.(X[SOneTo(3), SOneTo(3)] .- Xc[1:3, 1:3]))
@@ -470,7 +470,7 @@ group(
                 end
                 oracle_frame_reset(case.inst)
                 sc = oracle_try(() -> SPICE.spkezr("MOON", et, case.frame, "NONE", "EARTH"))
-                s = neo_try(() -> spkezr(ctx, "MOON", et, case.frame, "NONE", "EARTH"))
+                s = alm_try(() -> spkezr(ctx, "MOON", et, case.frame, "NONE", "EARTH"))
                 agree_avail &= (s === nothing) == (sc === nothing)
                 if s !== nothing && sc !== nothing
                     r = norm(sc[1][1:3])
@@ -554,7 +554,7 @@ group(
                 et = sct2e(ctx, case.sc, tags[i])
                 oracle_frame_reset(case.inst)
                 Rc = oracle_try(() -> SPICE.pxform("J2000", case.frame, et))
-                R = neo_try(() -> pxform(ctx, "J2000", case.frame, et))
+                R = alm_try(() -> pxform(ctx, "J2000", case.frame, et))
                 ok &= (R === nothing) == (Rc === nothing)
                 R === nothing && continue
                 Rc === nothing && continue
@@ -562,7 +562,7 @@ group(
                 ok &= maximum(abs.(R .- Rc)) <= CK_TOL_ROT
                 oracle_frame_reset(case.inst)
                 Xc = oracle_try(() -> SPICE.sxform("J2000", case.frame, et))
-                X = neo_try(() -> sxform(ctx, "J2000", case.frame, et))
+                X = alm_try(() -> sxform(ctx, "J2000", case.frame, et))
                 ok &= (X === nothing) == (Xc === nothing) == !case.av
                 X === nothing || Xc === nothing ||
                     (ok &= maximum(abs.(X .- Xc)) <= CK_TOL_ROT)
@@ -738,7 +738,7 @@ group(
             seek(io, 8 * (minie - 2 - 1))
             write(io, 9.0)                                 # the subtype word
         end
-        c2 = neo_context([filter(!=(src), set); bad])
+        c2 = alm_context([filter(!=(src), set); bad])
         @test throws_kind(() -> ckgp(c2, -77006, seg.t0, 0.0, "J2000"), :invalidsubtype)
     end
 
@@ -767,11 +767,11 @@ group(
         Xc = SPICE.sxform(CKFix.TK_FRAME, "TESTSC_T3", et + 5.0e4)
         @test maximum(abs.(sxform(ctx, CKFix.TK_FRAME, "TESTSC_T3", et + 5.0e4) .- Xc)) <= CK_TOL_ROT
         # Without the SCLK kernel, and without the CK files, the frame has no connection.
-        noclock = neo_context([Kernels.LSK, CKFix.frame_kernel(), ckpaths...])
+        noclock = alm_context([Kernels.LSK, CKFix.frame_kernel(), ckpaths...])
         @test throws_kind(() -> pxform(noclock, "J2000", "TESTSC_T3", et), :noframeconnect)
         @test ckgp(noclock, -77003, tk[20], 0.0, "J2000") !== nothing
         @test throws_kind(() -> ckgp(noclock, -77003, tk[20], 0.0, "IAU_EARTH"), :kernelvarnotfound)
-        nock = neo_context([Kernels.LSK, CKFix.sclk_kernel(), CKFix.frame_kernel()])
+        nock = alm_context([Kernels.LSK, CKFix.sclk_kernel(), CKFix.frame_kernel()])
         @test throws_kind(() -> pxform(nock, "J2000", "TESTSC_T3", et), :noframeconnect)
         @test throws_kind(() -> sxform(nock, "J2000", "TESTSC_T3", et), :noframeconnect)
         # The single link: `nothing` without the SCLK kernel, without any CK (checked first,
@@ -785,7 +785,7 @@ group(
         # Unloading the CK file of higher priority gives the first profile back.
         t = tk[150] + 100.0
         e150 = sct2e(ctx, CKFix.SC_TDB, t)
-        two = neo_context(set)
+        two = alm_context(set)
         before = pxform(two, "J2000", "TESTSC_T3", e150)
         unload(two, ckpaths[3])
         after = pxform(two, "J2000", "TESTSC_T3", e150)
@@ -1174,7 +1174,7 @@ group(
             cp(src, bad)
             open(io -> (seek(io, 8 * (addr - 1)); write(io, 1.0e6)), bad, "r+")
             @test throws_kind(() -> ckcov(ctx, bad, inst, false, "INTERVAL", 0.0, "SCLK"), :baddaf)
-            c2 = neo_context([filter(!=(src), set); bad])
+            c2 = alm_context([filter(!=(src), set); bad])
             @test throws_kind(() -> ckgp(c2, inst, seg.t0, 0.0, "J2000"), :baddaf)
         end
     end

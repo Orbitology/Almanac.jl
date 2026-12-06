@@ -38,7 +38,7 @@ end
 @gf_light group("geom_limbterm: limbpt, termpt, tangpt", Kernels.FULL_SET_FILES...) do
     paths = [geo_kernels(; dsk = true)..., geo_parts_dsk()]
     oracle_load(paths)
-    ctx = neo_context(paths)
+    ctx = alm_context(paths)
     ks = KernelSet(ctx)
     rng = MersenneTwister(SEED + 106)
 
@@ -169,7 +169,7 @@ end
         ref = SVector(0.0, 0.0, 1.0)
         total = sum(limbpt(ctx, "TANGENT" * m3, "MOON", et, "IAU_MOON", "NONE", "CENTER", "EARTH", ref, 0.01, 4, 1.0e-4, 1.0e-9, 400)[1])
         @test total >= 2
-        @test neo_kind(() -> limbpt(ctx, "TANGENT" * m3, "MOON", et, "IAU_MOON", "NONE", "CENTER", "EARTH", ref, 0.01, 4, 1.0e-4, 1.0e-9, total - 1)) == :outofroom
+        @test alm_kind(() -> limbpt(ctx, "TANGENT" * m3, "MOON", et, "IAU_MOON", "NONE", "CENTER", "EARTH", ref, 0.01, 4, 1.0e-4, 1.0e-9, total - 1)) == :outofroom
         # `termpt_c` takes n² of the room for n points per half plane; Almanac takes n. The
         # light source is the Earth: the almost parallel rays of the Sun give one point per
         # half plane.
@@ -179,7 +179,7 @@ end
         @test maximum(r[1]) >= 2
         @test r[1] == g_termpt(um, "EARTH", "MOON", et, "IAU_MOON", "NONE", "CENTER", "SUN", ref, 0.01, 4, 1.0e-4, 1.0e-9, 400)[1]
         @test termpt(ctx, um, "EARTH", "MOON", et, "IAU_MOON", "NONE", "CENTER", "SUN", ref, 0.01, 4, 1.0e-4, 1.0e-9, n) == r
-        @test neo_kind(() -> termpt(ctx, um, "EARTH", "MOON", et, "IAU_MOON", "NONE", "CENTER", "SUN", ref, 0.01, 4, 1.0e-4, 1.0e-9, n - 1)) === :outofroom
+        @test alm_kind(() -> termpt(ctx, um, "EARTH", "MOON", et, "IAU_MOON", "NONE", "CENTER", "SUN", ref, 0.01, 4, 1.0e-4, 1.0e-9, n - 1)) === :outofroom
         @test c_kind(() -> g_termpt(um, "EARTH", "MOON", et, "IAU_MOON", "NONE", "CENTER", "SUN", ref, 0.01, 4, 1.0e-4, 1.0e-9, n)) === :outofroom
     end
 

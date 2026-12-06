@@ -9,7 +9,7 @@ const GF_DAY = 86400.0
 
 @gf_light group("gf quantities: distance, range rate, separation, phase angle", Kernels.FULL_SET_FILES...) do
     oracle_load(Kernels.full_set())
-    ctx = neo_context(Kernels.full_set())
+    ctx = alm_context(Kernels.full_set())
     ks = KernelSet(ctx)
     rng = MersenneTwister(SEED + 6200)
     et(s) = SPICE.str2et(s)
@@ -381,7 +381,7 @@ const GF_DAY = 86400.0
     @testset "errors, with the kinds of CSPICE" begin
         cn = Window([0.0, 30 * GF_DAY])
         c = collect(cn)
-        both(kind, neo, ora) = (@test neo_kind(neo) === kind; @test GFO.kind(ora) === kind)
+        both(kind, alm, ora) = (@test alm_kind(alm) === kind; @test GFO.kind(ora) === kind)
         both(
             :idcodenotfound, () -> gfdist(ctx, "NOSUCHBODY", "NONE", "EARTH", "=", 1.0, 0.0, GF_DAY, cn),
             () -> GFO.gfdist("NOSUCHBODY", "NONE", "EARTH", "=", 1.0, 0.0, GF_DAY, c)
@@ -499,9 +499,9 @@ const GF_DAY = 86400.0
                 () -> GFO.gfpa("MOON", "SUN", "LT+S", "EARTH", "ABSMAX", 0.0, 0.2, GF_DAY, c),
             ),
         )
-        for (name, neo, ora) in cases
-            @test gf_compare("timing", neo(), ora())
-            tn, to = gf_time(neo), gf_time(ora)
+        for (name, alm, ora) in cases
+            @test gf_compare("timing", alm(), ora())
+            tn, to = gf_time(alm), gf_time(ora)
             measured(
                 @sprintf(
                     "  %-58s Almanac %8.2f ms  CSPICE %8.2f ms  ratio %.2f", name,

@@ -23,7 +23,7 @@ end
 "Compare `getfov` for the scratch instrument: the same error kind, or the same values."
 function fov_same(ctx, room = 100)
     kc = c_kind(() -> g_getfov(FOV_SCRATCH, room))
-    kn = neo_kind(() -> getfov(ctx, FOV_SCRATCH, room))
+    kn = alm_kind(() -> getfov(ctx, FOV_SCRATCH, room))
     kc == kn || (println("  getfov kinds: CSPICE ", repr(kc), ", Almanac ", repr(kn)); return false, kc)
     kc === :none || return true, kc
     a = getfov(ctx, FOV_SCRATCH, room)
@@ -132,7 +132,7 @@ end
         @test length(kinds_seen) == 15
         fov_define!(ctx, F, "FOV_SHAPE" => "CIRCLE", B, A, R, "FOV_ANGLE_UNITS" => "FURLONGS", "FOV_REF_ANGLE" => [1.0])
         @test c_kind(() -> g_getfov(FOV_SCRATCH)) !== :none
-        @test neo_kind(() -> getfov(ctx, FOV_SCRATCH)) !== :none
+        @test alm_kind(() -> getfov(ctx, FOV_SCRATCH)) !== :none
         # Regression: an infinite angle gave a DomainError of sincos; CSPICE gives corners
         # too (NaN, where Almanac normalizes the NaN vectors to zero).
         fov_define!(ctx, F, "FOV_SHAPE" => "RECTANGLE", B, A, R, U, "FOV_REF_ANGLE" => [Inf], "FOV_CROSS_ANGLE" => [5.0])
@@ -231,15 +231,15 @@ end
             )
             @test same_kind(() -> g_fovray(inst, d, rf, cor, obs, et), () -> fovray(ctx, inst, d, rf, cor, obs, et))
         end
-        @test neo_kind(() -> fovray(ctx, C, [1.0, 0.0], "J2000", "NONE", "EARTH", et)) == :badarg
-        @test neo_kind(() -> fovray(ctx, C, z, "J2000", Aberration("LT+S"), "EARTH", et)) == :invalidoption
+        @test alm_kind(() -> fovray(ctx, C, [1.0, 0.0], "J2000", "NONE", "EARTH", et)) == :badarg
+        @test alm_kind(() -> fovray(ctx, C, z, "J2000", Aberration("LT+S"), "EARTH", et)) == :invalidoption
         B = "BORESIGHT" => [0.0, 0.0, 1.0]
         fov_define!(ctx, "FOV_FRAME" => "NOFRAME", "FOV_SHAPE" => "CIRCLE", B, "FOV_BOUNDARY" => [0.1, 0.0, 1.0])
         both_pcpool(ctx, "NAIF_BODY_NAME", "GEO_SCRATCH")
         both_pdpool(ctx, "NAIF_BODY_CODE", [FOV_SCRATCH])
         S = "GEO_SCRATCH"
         @test c_kind(() -> g_fovray(S, z, "J2000", "NONE", "EARTH", et)) !== :none
-        @test neo_kind(() -> fovray(ctx, S, z, "J2000", "NONE", "EARTH", et)) == :unknownframe
+        @test alm_kind(() -> fovray(ctx, S, z, "J2000", "NONE", "EARTH", et)) == :unknownframe
         F = "FOV_FRAME" => "GEO_CAM"
         # A star with three convex and three concave corners: no side is a side of its
         # convex hull, so the hull search takes non-neighbor pairs.
@@ -261,7 +261,7 @@ end
             )        # wide, but valid
             fov_define!(ctx, F, "FOV_SHAPE" => "POLYGON", B, "FOV_BOUNDARY" => bnd)
             kc = c_kind(() -> g_fovray(S, z, "GEO_CAM", "NONE", "EARTH", et))
-            kn = neo_kind(() -> fovray(ctx, S, z, "GEO_CAM", "NONE", "EARTH", et))
+            kn = alm_kind(() -> fovray(ctx, S, z, "GEO_CAM", "NONE", "EARTH", et))
             @test kc == kn
             if kc === :none
                 for d in (z, [0.5, 0.0, 1.0], [-0.9, 0.0, 0.3], [0.6, 0.15, 0.7], [0.0, 0.03, 1.0], [0.0, 0.08, 1.0])
@@ -269,7 +269,7 @@ end
                 end
             end
             kc2 = c_kind(() -> g_fovtrg(S, "MOON", "ELLIPSOID", "IAU_MOON", "LT", "EARTH", et))
-            kn2 = neo_kind(() -> fovtrg(ctx, S, "MOON", "ELLIPSOID", "IAU_MOON", "LT", "EARTH", et))
+            kn2 = alm_kind(() -> fovtrg(ctx, S, "MOON", "ELLIPSOID", "IAU_MOON", "LT", "EARTH", et))
             @test kc2 == kn2
             # The two kinds of the hull search, which no other case reaches.
             length(bnd) == 9 && bnd[8] == 1.5e-12 && @test kn === kn2 === :notsupported

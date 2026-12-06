@@ -26,7 +26,7 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
     rng = MersenneTwister(SEED + 2)
     set = [Kernels.text_set()..., Kernels.MOON_BPC]
     oracle_load(set)
-    ctx = neo_context(set)
+    ctx = alm_context(set)
     epochs = random_epochs(rng, 40, DE440S_COVERAGE...)
 
     din = Float64[]; dbf = Float64[]          # pxform differences

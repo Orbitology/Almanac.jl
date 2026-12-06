@@ -117,7 +117,7 @@ group("9. SPK data types against CSPICE") do
     zpath = write_zero_kernel(joinpath(mktempdir(), "almanac_zero.bsp"))
     cpath = write_chain_kernel(joinpath(mktempdir(), "almanac_chain.bsp"), MersenneTwister(SEED + 91))
     oracle_load([path, zpath, cpath])
-    ctx = neo_context([path, zpath, cpath])
+    ctx = alm_context([path, zpath, cpath])
     ks = KernelSet(ctx)
     println("  ", length(cases), " segments in ", path)
     @test sort(unique(c.dtype for c in cases)) == [1, 3, 5, 8, 9, 12, 13, 14, 15, 17, 18, 19, 20, 21]
@@ -219,7 +219,7 @@ group("9. SPK data types against CSPICE") do
             )
         end
         SPICE.spkcls(h)
-        ctx15 = neo_context([path15])
+        ctx15 = alm_context([path15])
         SPICE.furnsh(path15)
         try
             worst = 0.0
@@ -484,7 +484,7 @@ group("9. SPK data types against CSPICE") do
         bad[last - 2] = 5.0                                    # its subtype
         badpath = joinpath(mktempdir(), "bad_meta.bsp")
         write(badpath, bad)
-        cbad = neo_context([badpath])
+        cbad = alm_context([badpath])
         @test throws_kind(() -> spkgeo(cbad, c14.body, (c14.t0 + c14.t1) / 2, 1, EARTH), :baddaf)
         @test spkgeo(cbad, c19.body, c19.t0, 1, EARTH) == spkgeo(ctx, c19.body, c19.t0, 1, EARTH)
         @test throws_kind(() -> spkgeo(cbad, c19.body, c19.t1, 1, EARTH), :notsupported)
@@ -507,7 +507,7 @@ group("9. SPK data types against CSPICE") do
         function both_kinds(label, tag, change)
             c, file = bad_file(label, tag, change)
             et = (c.t0 + c.t1) / 2
-            kn = neo_kind(() -> spkgeo(neo_context([file]), c.body, et, "J2000", EARTH))
+            kn = alm_kind(() -> spkgeo(alm_context([file]), c.body, et, "J2000", EARTH))
             SPICE.furnsh(file)
             kc = try
                 ccall(
@@ -562,8 +562,8 @@ group("9. SPK data types against CSPICE") do
         flag(x) = (d, s) -> d[e(s) - 1] = x
         _, f1 = bad_file(c.label, "t19_flag1", flag(1.0))
         _, f12 = bad_file(c.label, "t19_flag12", flag(1.2))
-        s1 = spkgeo(neo_context([f1]), c.body, bound, "J2000", EARTH)[1]
-        s12 = spkgeo(neo_context([f12]), c.body, bound, "J2000", EARTH)[1]
+        s1 = spkgeo(alm_context([f1]), c.body, bound, "J2000", EARTH)[1]
+        s12 = spkgeo(alm_context([f12]), c.body, bound, "J2000", EARTH)[1]
         @test s12 == s1
         SPICE.furnsh(f12)
         try

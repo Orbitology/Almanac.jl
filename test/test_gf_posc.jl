@@ -36,7 +36,7 @@ end
 
 @gf_light group("gf coordinates: gfposc, longitude and right ascension", Kernels.FULL_SET_FILES...) do
     oracle_load(Kernels.full_set())
-    ctx = neo_context(Kernels.full_set())
+    ctx = alm_context(Kernels.full_set())
     ks = KernelSet(ctx)
     rng = MersenneTwister(SEED + 6300)
     day = 86400.0
@@ -81,7 +81,7 @@ end
             if !hasradii && sys in ("GEODETIC", "PLANETOGRAPHIC")
                 # the center of the frame is not a body with radii
                 rel == "<" || continue
-                @test neo_kind(
+                @test alm_kind(
                     () -> gfposc(
                         ctx, targ, frame, abcorr, obs, sys, crd, rel, 0.0, 0.0,
                         step, cn
@@ -292,7 +292,7 @@ end
     @testset "errors, with the kinds of CSPICE" begin
         cn = Window([0.0, 30 * day])
         c = collect(cn)
-        neo(a...) = neo_kind(() -> gfposc(ctx, a..., cn))
+        alm(a...) = alm_kind(() -> gfposc(ctx, a..., cn))
         ora(a...) = GFO.kind(() -> GFO.gfposc(a..., c))
         for (kind, a) in (
                 (:notsupported, ("MOON", "J2000", "NONE", "EARTH", "POLAR", "RADIUS", "=", 1.0, 0.0, day)),
@@ -314,19 +314,19 @@ end
                 (:invalidvalue, ("MOON", "J2000", "NONE", "EARTH", "RECTANGULAR", "X", "<", 1.0, 1.0, day)),
                 (:invalidvalue, ("MOON", "J2000", "NONE", "EARTH", "RA/DEC", "RIGHT ASCENSION", "<", 1.0, 1.0, day)),
             )
-            @test neo(a...) === kind
+            @test alm(a...) === kind
             @test ora(a...) === kind
         end
         # A NaN reference value is `:invalidvalue` for longitude and right
         # ascension too (CSPICE takes the NaN).
         for (sys, crd) in (("LATITUDINAL", "LONGITUDE"), ("RA/DEC", "RIGHT ASCENSION"), ("RECTANGULAR", "X")),
                 rel in ("<", "="), w in (cn, Window())
-            @test neo_kind(
+            @test alm_kind(
                 () -> gfposc(ctx, "MOON", "J2000", "NONE", "EARTH", sys, crd, rel, NaN, 0.0, day, w)
             ) === :invalidvalue
         end
         # Regression: an infinite reference value of a longitude gave a DomainError of cos.
-        @test neo_kind(
+        @test alm_kind(
             () -> gfposc(ctx, "MOON", "J2000", "NONE", "EARTH", "LATITUDINAL", "LONGITUDE", "LOCMAX", -Inf, 0.0, day, cn)
         ) === :invalidvalue
         # names are read without regard to case and blanks
@@ -366,10 +366,10 @@ end
             ),
         )
         for (name, a) in cases2
-            neo = () -> gfposc(ctx, a..., cn)
+            alm = () -> gfposc(ctx, a..., cn)
             ora = () -> GFO.gfposc(a..., c)
-            @test gf_compare("timing", neo(), ora())
-            tn, to = gf_time(neo), gf_time(ora)
+            @test gf_compare("timing", alm(), ora())
+            tn, to = gf_time(alm), gf_time(ora)
             measured(
                 @sprintf(
                     "  %-58s Almanac %8.2f ms  CSPICE %8.2f ms  ratio %.2f", name,

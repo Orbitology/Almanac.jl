@@ -356,7 +356,7 @@ group("15. math: ellipsoids, planes and ellipses", Kernels.FULL_SET_FILES...) do
 
     @apart @testset "terminator" begin
         oracle_load(Kernels.FULL_SET_FILES)
-        ctx = neo_context(Kernels.FULL_SET_FILES)
+        ctx = alm_context(Kernels.FULL_SET_FILES)
         cases = (
             ("EARTH", "IAU_EARTH"), ("MOON", "IAU_MOON"), ("MOON", "MOON_PA_DE440"), ("399", "ITRF93"),
             ("SUN", "IAU_SUN"), ("EARTH", "IAU_MOON"), ("NOBODY", "IAU_EARTH"), ("EARTH", "NOFRAME"),

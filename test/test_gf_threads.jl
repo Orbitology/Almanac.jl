@@ -72,7 +72,7 @@ end
 
 @gf_light group("gf threads: parallel searches, threads keyword, load and unload") do
     rng = MersenneTwister(SEED + 6400)
-    ctx = neo_context(Kernels.full_set())
+    ctx = alm_context(Kernels.full_set())
     day = 86400.0
     jobs = gf_thread_jobs(rng, nsample(35, 70))
     serial = [collect(j.run(ctx)) for j in jobs]
@@ -148,7 +148,7 @@ end
         end
 
         @testset "the tolerance of one context does not reach another" begin
-            other = neo_context(Kernels.full_set())
+            other = alm_context(Kernels.full_set())
             gfstol(other, 1.0e-2)
             cn = Window([0.0, 200 * day])
             ref = collect(gfdist(ctx, "MOON", "NONE", "EARTH", "=", 3.8e5, 0.0, day, cn))
@@ -166,7 +166,7 @@ end
 
         @testset "searches while another task loads and unloads a kernel" begin
             extra = Kernels.GM_TPC
-            shared = neo_context(Kernels.full_set())
+            shared = alm_context(Kernels.full_set())
             bad = Threads.Atomic{Int}(0)
             total = Threads.Atomic{Int}(0)
             nrep = nsample(1, 3)

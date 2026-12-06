@@ -175,7 +175,7 @@ end
     end
 
     @testset "errors" begin
-        kind = neo_kind
+        kind = alm_kind
         @test kind(() -> state_query(ctx, "NO SUCH BODY", "J2000", "NONE", 399)) === :idcodenotfound
         @test kind(() -> state_query(ctx, -1000, "NO_FRAME", "NONE", 399)) === :unknownframe
         @test kind(() -> state_query(ctx, -1000, 1_234_567, "NONE", 399)) === :unknownframe
@@ -201,7 +201,7 @@ end
 end
 
 group("53. prepared queries on de440s and the binary PCK of the Moon", Kernels.FULL_SET_FILES...) do
-    ctx = neo_context(Kernels.full_set())
+    ctx = alm_context(Kernels.full_set())
     rng = MersenneTwister(SEED + 53)
     # Epochs inside and outside the coverage of de440s and of the binary PCK.
     epochs = [

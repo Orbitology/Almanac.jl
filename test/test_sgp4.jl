@@ -195,7 +195,7 @@ function sgp4_oracle(f)
 end
 
 "`f()`, or the Almanac error that it throws."
-function sgp4_neo(f)
+function sgp4_alm(f)
     try
         return f()
     catch e
@@ -323,9 +323,9 @@ function sgp4_time(f, n::Int, et::Float64, args...)
     return (time_ns() - t) / n + 0.0 * acc
 end
 
-sgp4_neo_x(ctx, body, et) = spkgeo(ctx, body, et, 1, 399)[1][1]
-sgp4_neo_x3(ctx, body, et) = spkder(ctx, body, et, 1, 399, Val(3))[4][1]
-sgp4_neo_ev(ctx, g, el, et) = evsgp4(ctx, et, g, el)[1]
+sgp4_alm_x(ctx, body, et) = spkgeo(ctx, body, et, 1, 399)[1][1]
+sgp4_alm_x3(ctx, body, et) = spkder(ctx, body, et, 1, 399, Val(3))[4][1]
+sgp4_alm_ev(ctx, g, el, et) = evsgp4(ctx, et, g, el)[1]
 sgp4_c_x(body, et) = SPICE.spkgeo(body, et, "J2000", 399)[1][1]
 sgp4_c_ev(g, el, et) = sgp4_c_evsgp4(et, g, el)[1]
 
@@ -363,7 +363,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
     )
     base = String[Kernels.LSK, Kernels.PCK11, geoker]
     oracle_load(base)
-    ctx0 = neo_context(base)
+    ctx0 = alm_context(base)
     iau_earth = Int(namfrm(ctx0, "IAU_EARTH"))
 
     geophs = Float64[bodvrd(ctx0, 399, name)[1] for name in SGP4_GEOPHS_NAMES]
@@ -459,7 +459,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
             @test r isa SPICE.SpiceError
             @test throws_kind(() -> getelm(ctx0, 1957, lines), :badtle)
         end
-        @test sgp4_neo(() -> getelm(ctx0, 1957, [l1])) isa Almanac.SpiceError
+        @test sgp4_alm(() -> getelm(ctx0, 1957, [l1])) isa Almanac.SpiceError
         # A first year outside the 32-bit integers is a bad argument.
         @test throws_kind(() -> getelm(ctx0, 2^31, [l1, l2]), :badarg)
         # Blanks after column 69 are not an error in either engine.
@@ -496,7 +496,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
             for dt in minutes
                 et = ep + 60 * dt
                 sc = sgp4_oracle(() -> sgp4_c_evsgp4(et, geophs, el))
-                sn = sgp4_neo(() -> evsgp4(ctx0, et, geophs, el))
+                sn = sgp4_alm(() -> evsgp4(ctx0, et, geophs, el))
                 if sc isa Exception || sn isa Exception
                     errors_ev[class] += 1
                     (sc isa Exception) == (sn isa Exception) || (mismatch += 1)
@@ -586,8 +586,8 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
     spkcls(hn)
 
     SPICE.furnsh(pc)
-    ctx = neo_context(vcat(base, pc))
-    ctxn = neo_context(vcat(base, pn))
+    ctx = alm_context(vcat(base, pc))
+    ctxn = alm_context(vcat(base, pn))
 
     @apart @testset "type 10 segments against CSPICE" begin
         fails = Failures()
@@ -604,7 +604,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
             w2, wb, mismatch, valid = 0.0, 0.0, 0, 0
             for et in ets
                 sc = sgp4_oracle(() -> SPICE.spkgeo(body, et, "J2000", 399)[1])
-                sn = sgp4_neo(() -> spkgeo(ctx, body, et, 1, 399)[1])
+                sn = sgp4_alm(() -> spkgeo(ctx, body, et, 1, 399)[1])
                 if sc isa Exception || sn isa Exception
                     errors_seg[class] += 1
                     (sc isa Exception) == (sn isa Exception) || (mismatch += 1)
@@ -707,8 +707,8 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
                 )
             )
             # Each engine reads the file of the other one.
-            ca = neo_context(vcat(base, qc))
-            cb = neo_context(vcat(base, qn))
+            ca = alm_context(vcat(base, qc))
+            cb = alm_context(vcat(base, qn))
             SPICE.furnsh(qn)
             w = 0.0
             ets = vcat(
@@ -745,7 +745,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
         dafada(h, data)
         dafena(h)
         spkcls(h)
-        co = neo_context(vcat(base, po))
+        co = alm_context(vcat(base, po))
         SPICE.furnsh(po)
         w = 0.0
         fails = Failures()
@@ -875,7 +875,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
         # `spk_eval` has no kernel set, so it has no leap seconds.
         @test throws_kind(() -> Almanac.spk_eval(data, seg, et, Val(1)), :notsupported)
         # A context without a leap-second kernel.
-        nolsk = neo_context([pc])
+        nolsk = alm_context([pc])
         @test throws_kind(() -> spkgeo(nolsk, -100005, et, 1, 399), :noleapseconds)
         @test throws_kind(() -> evsgp4(nolsk, et, geophs, parsed[5][2]), :noleapseconds)
         # Wrong counts of constants or elements.
@@ -963,12 +963,12 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
         @test throws_kind(() -> w(-5, 399, "J2000", t0, t1, "x", geophs, [e[1:9] for e in elems], epochs), :badarg)
         w(-5, 399, "J2000", t0, t1, "accepted", geophs, elems, epochs)
         spkcls(h)
-        cw = neo_context(vcat(base, pw))
+        cw = alm_context(vcat(base, pw))
         @test length(KernelSet(cw).spk[Int32(-5)]) == 1
         @test spkgeo(cw, -5, t0 + 50.0, 1, 399)[1] isa SVector{6, Float64}
         # A file that is open for reading only.
         hr = dafopr(pw)
-        @test sgp4_neo(
+        @test sgp4_alm(
             () -> spkw10(
                 ctx0, hr, -6, 399, "J2000", t0, t1, "x", geophs, elems,
                 epochs
@@ -996,10 +996,10 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
             ep, el = parsed[id]
             g8, e10 = SVector{8}(geophs), SVector{10}(el)
             for n in (200, nsample(500, 20000))         # the first pass compiles
-                a = sgp4_time(sgp4_neo_x, n, et, ctx, body)
+                a = sgp4_time(sgp4_alm_x, n, et, ctx, body)
                 b = sgp4_time(sgp4_c_x, n, et, body)
-                c = sgp4_time(sgp4_neo_x3, n, et, ctx, body)
-                d = sgp4_time(sgp4_neo_ev, n, et, ctx0, g8, e10)
+                c = sgp4_time(sgp4_alm_x3, n, et, ctx, body)
+                d = sgp4_time(sgp4_alm_ev, n, et, ctx0, g8, e10)
                 e = sgp4_time(sgp4_c_ev, n, et, geophs, el)
                 n == 200 || measured(
                     @sprintf(

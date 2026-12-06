@@ -547,7 +547,7 @@ function c_ekfind(query)
 end
 
 "`ekfind` in the form of `c_ekfind`: (result, error, errmsg), with `nothing` for a query error."
-function neo_ekfind(ctx, query)
+function alm_ekfind(ctx, query)
     return try
         ekfind(ctx, query), false, ""
     catch err
@@ -636,7 +636,7 @@ function c_ek_result(nmrows::Int, types::Vector{Symbol})
 end
 
 "The same table of values for an `EKResult` of Almanac, read with `eknelt`, `ekgc`, `ekgd`, `ekgi`."
-function neo_ek_result(res)
+function alm_ek_result(res)
     types = res.seltype
     out = Vector{Vector{Any}}(undef, res.nmrows)
     for row in 1:res.nmrows

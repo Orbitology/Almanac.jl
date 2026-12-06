@@ -92,7 +92,7 @@ function oracle_hx2dp(s::AbstractString)
 end
 
 "`hx2dp(s)` in the form of `oracle_hx2dp`: the number, an error kind, or the message of `:badnumber`."
-function neo_hx2dp(s::AbstractString)
+function alm_hx2dp(s::AbstractString)
     try
         return hx2dp(s)
     catch e
@@ -513,7 +513,7 @@ group("12. math: vectors and matrices") do
         ]
         nbad = 0
         for str in vcat(strings, [random_hex(rng) for _ in 1:4n])
-            got, want = neo_hx2dp(str), oracle_hx2dp(str)
+            got, want = alm_hx2dp(str), oracle_hx2dp(str)
             same = got isa Float64 && want isa Float64 ? got === want : isequal(got, want)
             same || @info "hx2dp" str got want
             nbad += !same

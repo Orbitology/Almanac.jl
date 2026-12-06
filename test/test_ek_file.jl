@@ -67,35 +67,35 @@ group("EK files: segments, summaries and column entries through a handle") do
         path = paths[1]
         hn = ekopr(path)
         hc = c_ekopr(path)
-        @test neo_kind(() -> ekssum(hn, 0)) == c_kind(() -> c_ekssum(hc, 0)) == :indexoutofrange
-        @test neo_kind(() -> ekssum(hn, 99)) == c_kind(() -> c_ekssum(hc, 99))
+        @test alm_kind(() -> ekssum(hn, 0)) == c_kind(() -> c_ekssum(hc, 0)) == :indexoutofrange
+        @test alm_kind(() -> ekssum(hn, 99)) == c_kind(() -> c_ekssum(hc, 99))
         # No oracle call for a missing segment: `ekrcei_c` reads the segment tree before it
         # checks the segment number, and the search through undefined pages took up to 10
         # minutes.
-        @test neo_kind(() -> ekrcei(hn, 9, 1, "ID")) == :invalidindex
-        @test neo_kind(() -> ekrcei(hn, 1, 1, "NAME")) == c_kind(() -> c_ekrcei(hc, 1, 1, "NAME")) == :wrongdatatype
-        @test neo_kind(() -> ekrced(hn, 1, 1, "ID")) == c_kind(() -> c_ekrced(hc, 1, 1, "ID")) == :wrongdatatype
-        @test neo_kind(() -> ekrcec(hn, 1, 1, "VAL")) == c_kind(() -> c_ekrcec(hc, 1, 1, "VAL"; maxn = 4, maxlen = 40)) == :wrongdatatype
-        @test neo_kind(() -> ekrcei(hn, 1, 1, "NOSUCH")) == c_kind(() -> c_ekrcei(hc, 1, 1, "NOSUCH")) == :bug
-        @test neo_kind(() -> ekrcei(hn, 1, 0, "ID")) == c_kind(() -> c_ekrcei(hc, 1, 0, "ID")) == :indexoutofrange
-        @test neo_kind(() -> ekrcei(hn, 1, 10^6, "ID")) == c_kind(() -> c_ekrcei(hc, 1, 10^6, "ID"))
+        @test alm_kind(() -> ekrcei(hn, 9, 1, "ID")) == :invalidindex
+        @test alm_kind(() -> ekrcei(hn, 1, 1, "NAME")) == c_kind(() -> c_ekrcei(hc, 1, 1, "NAME")) == :wrongdatatype
+        @test alm_kind(() -> ekrced(hn, 1, 1, "ID")) == c_kind(() -> c_ekrced(hc, 1, 1, "ID")) == :wrongdatatype
+        @test alm_kind(() -> ekrcec(hn, 1, 1, "VAL")) == c_kind(() -> c_ekrcec(hc, 1, 1, "VAL"; maxn = 4, maxlen = 40)) == :wrongdatatype
+        @test alm_kind(() -> ekrcei(hn, 1, 1, "NOSUCH")) == c_kind(() -> c_ekrcei(hc, 1, 1, "NOSUCH")) == :bug
+        @test alm_kind(() -> ekrcei(hn, 1, 0, "ID")) == c_kind(() -> c_ekrcei(hc, 1, 0, "ID")) == :indexoutofrange
+        @test alm_kind(() -> ekrcei(hn, 1, 10^6, "ID")) == c_kind(() -> c_ekrcei(hc, 1, 10^6, "ID"))
         # Column names are compared without regard to case and blanks.
         @test ekrcei(hn, 1, 1, " i d ") == ekrcei(hn, 1, 1, "ID")
         @test ekrced(hn, 1, 2, "epoch") == c_ekrced(hc, 1, 2, "epoch")
         # A row number outside a type 2 segment: CSPICE reads whatever is there.
-        @test neo_kind(() -> ekrcei(hn, 2, 10^6, "GID")) == :indexoutofrange
+        @test alm_kind(() -> ekrcei(hn, 2, 10^6, "GID")) == :indexoutofrange
         c_ekcls(hc)
         ekcls(hn)
         ekcls(hn)
-        @test neo_kind(() -> eknseg(hn)) == :dasnosuchhandle
-        @test neo_kind(() -> ekrcei(hn, 1, 1, "ID")) == :dasnosuchhandle
-        @test neo_kind(() -> ekopr(joinpath(dir, "missing.bes"))) == :filenotfound
+        @test alm_kind(() -> eknseg(hn)) == :dasnosuchhandle
+        @test alm_kind(() -> ekrcei(hn, 1, 1, "ID")) == :dasnosuchhandle
+        @test alm_kind(() -> ekopr(joinpath(dir, "missing.bes"))) == :filenotfound
         # A DAS file that is not an EK.
         other = joinpath(dir, "other.das")
         h = dasonw(other, "TEST", "x", 0)
         dasadi(h, Int32[1, 2, 3])
         dascls(h)
-        @test neo_kind(() -> ekopr(other)) == c_kind(() -> c_ekopr(other)) == :wrongarchitecture
+        @test alm_kind(() -> ekopr(other)) == c_kind(() -> c_ekopr(other)) == :wrongarchitecture
     end
 
     # Regression: a data pointer outside the integer address space is a damaged file.
@@ -112,11 +112,11 @@ group("EK files: segments, summaries and column entries through a handle") do
         dasudi(h, addr, addr, Int32[typemax(Int32)])
         dascls(h)
         hn = ekopr(p)
-        @test neo_kind(() -> ekrcei(hn, 1, 1, "ID")) == :invalidformat
+        @test alm_kind(() -> ekrcei(hn, 1, 1, "ID")) == :invalidformat
         ekcls(hn)
         # Regression: the writers indexed the file with the damaged pointer.
         hw = ekopw(p)
-        @test neo_kind(() -> ekdelr(hw, 1, 1)) == :invalidformat
+        @test alm_kind(() -> ekdelr(hw, 1, 1)) == :invalidformat
         ekcls(hw)
         # Regression: a damaged head of the free list of integer pages gave a BoundsError.
         cp(paths[1], p; force = true)
@@ -124,7 +124,7 @@ group("EK files: segments, summaries and column entries through a handle") do
         h = dasopw(p)
         dasudi(h, 15, 16, Int32[1, 9999])
         dascls(h)
-        @test neo_kind(() -> ekopw(p)) == :invalidformat
+        @test alm_kind(() -> ekopw(p)) == :invalidformat
         # Regression: a damaged metadata base of a segment gave a BoundsError in ekappr.
         cp(paths[1], p; force = true)
         chmod(p, 0o644)
@@ -134,10 +134,10 @@ group("EK files: segments, summaries and column entries through a handle") do
         h = dasopw(p)
         dasudi(h, base + Almanac._EK_IMDIDX, base + Almanac._EK_IMDIDX, Int32[10^8])
         dascls(h)
-        @test neo_kind(() -> ekopw(p)) == :invalidformat
+        @test alm_kind(() -> ekopw(p)) == :invalidformat
         # Regression: through a handle of dasopw the writers gave a BoundsError.
         h = dasopw(p)
-        @test neo_kind(() -> ekappr(h, 1)) == :invalidformat
+        @test alm_kind(() -> ekappr(h, 1)) == :invalidformat
         dascls(h)
         # Regression: a key count of the segment tree past the file size allocated it.
         cp(paths[1], p; force = true)
@@ -146,7 +146,7 @@ group("EK files: segments, summaries and column entries through a handle") do
         root = Almanac._ek_ibase(Almanac._ek_segtree(h)) + Almanac._EK_TRNKEY
         dasudi(h, root, root, Int32[typemax(Int32)])
         dascls(h)
-        @test neo_kind(() -> furnsh(SpiceContext(), p)) == :bug
+        @test alm_kind(() -> furnsh(SpiceContext(), p)) == :bug
     end
 end
 

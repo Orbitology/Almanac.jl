@@ -245,7 +245,7 @@ function c_write_dsk(
 end
 
 "Write the segments `specs` to the new DSK file `path` with the Almanac writer."
-function neo_write_dsk(
+function alm_write_dsk(
         path, specs; ifname = "Almanac test DSK", ncomch = 0, makvtl = true,
         comments = String[], ctx = default_context()
     )
@@ -333,7 +333,7 @@ function c_das_data(path)
 end
 
 "All integers, doubles and characters of the DAS file `path`, read with Almanac."
-function neo_das_data(path)
+function alm_das_data(path)
     h = dasopr(path)
     lastc, lastd, lasti = daslla(h)
     out = (Cint.(dasrdi(h, 1, lasti)), dasrdd(h, 1, lastd), dasrdc(h, 1, lastc))

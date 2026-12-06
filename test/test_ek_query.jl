@@ -634,7 +634,7 @@ function ek_compare_query(ctx, query::String)
     if signal !== :none
         # CSPICE signals an error (it does not set the error flag): Almanac throws the same
         # kind.
-        same = neo_kind(() -> ekfind(ctx, query)) === signal
+        same = alm_kind(() -> ekfind(ctx, query)) === signal
         return (
             cerr = true, nerr = true, msgsame = same, nc = 0, compat = same, default = same, sameset = same, nd = 0,
             values = Vector{Any}[], cmsg = string(signal), nmsg = "", signal = signal,
@@ -643,7 +643,7 @@ function ek_compare_query(ctx, query::String)
     nc, cerr, cmsg = c_ekfind(query)
     ks = KernelSet(ctx)
     eq, nerr, nmsg = Almanac._ek_encode_query(ks.ektables, ks, Almanac.timedefaults(ctx), query)
-    res, derr, dmsg = neo_ekfind(ctx, query)
+    res, derr, dmsg = alm_ekfind(ctx, query)
     @assert derr == nerr && dmsg == nmsg
     if cerr || nerr
         same = cerr == nerr && cmsg == nmsg
@@ -654,8 +654,8 @@ function ek_compare_query(ctx, query::String)
     end
     rc = Almanac._ek_search(ks, eq; compat = true)
     cvals = c_ek_result(nc, rc.seltype)
-    compat = rc.nmrows == nc && neo_ek_result(rc) == cvals
-    dvals = neo_ek_result(res)
+    compat = rc.nmrows == nc && alm_ek_result(rc) == cvals
+    dvals = alm_ek_result(res)
     default = dvals == cvals
     return (
         cerr = false, nerr = false, msgsame = true, nc = nc, compat = compat, default = default,
@@ -671,7 +671,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
     model, paths = ek_standard_files(SEED + 1; scale = 0.15)
     kernels = [Kernels.LSK, paths...]
     oracle_load(kernels)
-    ctx = neo_context(kernels)
+    ctx = alm_context(kernels)
     allsegs = [s for (_, segs) in model for s in segs]
     qtable(name) = EKQTable(
         name, first(s.cols for s in allsegs if s.table == name),
@@ -692,16 +692,16 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
     end
 
     ek_part("eklef and ekuef load and unload one EK") do
-        c = neo_context(String[])
+        c = alm_context(String[])
         h = eklef(c, paths[1])
         @test h == paths[1] && ktotal(c, "EK") == 1 && ekntab(c) >= 1
-        @test ektnam(c, 1) == ektnam(neo_context([paths[1]]), 1)
+        @test ektnam(c, 1) == ektnam(alm_context([paths[1]]), 1)
         @test ektnam(c, true) == ektnam(c, 1)    # regression: a Bool index gave an ArgumentError
         ekuef(c, h)
         @test ktotal(c, "EK") == 0 && ekntab(c) == 0
         ekuef(c, h)                                         # not loaded: no change
         @test ktotal(c, "ALL") == 0
-        @test neo_kind(() -> eklef(c, joinpath(dirname(paths[1]), "none.bes"))) == :filenotfound
+        @test alm_kind(() -> eklef(c, joinpath(dirname(paths[1]), "none.bes"))) == :filenotfound
         # A file that is not an EK fails with the kind of `eklef_c`.
         mktempdir() do d
             xfr = joinpath(d, "x.xsp")
@@ -710,7 +710,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             Almanac.dafcls(Almanac.spkopn(spk, "E", 0))
             for p in (Kernels.LSK, xfr, spk)
                 ccall((:eklef_c, EKLIB), Cvoid, (Cstring, Ref{Cint}), p, Ref{Cint}(0))
-                @test neo_kind(() -> eklef(c, p)) == cspice_kind()
+                @test alm_kind(() -> eklef(c, p)) == cspice_kind()
             end
         end
         @test ktotal(c, "ALL") == 0
@@ -743,12 +743,12 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             cf()
             kind = cspice_kind()
             @test kind !== :none
-            @test neo_kind(f) == kind
+            @test alm_kind(f) == kind
         end
         empty = SpiceContext()
         @test ekntab(empty) == 0
-        @test neo_kind(() -> ektnam(empty, 1)) == :noloadedfiles
-        @test neo_kind(() -> ekccnt(empty, "EVENTS")) == :tablenotloaded
+        @test alm_kind(() -> ektnam(empty, 1)) == :noloadedfiles
+        @test alm_kind(() -> ekccnt(empty, "EVENTS")) == :tablenotloaded
     end
 
     ek_part("ekpsel: the SELECT clause") do
@@ -1007,7 +1007,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             cf()
             kind = cspice_kind()
             @test kind !== :none
-            @test neo_kind(f) == kind
+            @test alm_kind(f) == kind
         end
         # Two bad indices: CSPICE checks the row, then the element, then the SELECT column.
         function c_long_msg()
@@ -1048,14 +1048,14 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         @test all(i -> (v = ekgc(res, 2, i); v[2] ? ismissing(names[i]) : names[i] == v[1]), 1:n)
         ivec = ekcolumn(res, 5)
         @test all(i -> ismissing(ivec[i]) ? ekgi(res, 5, i)[2] : length(ivec[i]) == eknelt(res, 5, i), 1:n)
-        @test neo_kind(() -> ekcolumn(res, 7)) == :invalidindex
+        @test alm_kind(() -> ekcolumn(res, 7)) == :invalidindex
         # A query with an error throws :invalidquery. CSPICE can stop the program for a
         # non-scalar column in WHERE or ORDER BY when it builds the message, so those are not sent.
         for q2 in (
                 "SELECT ID FROM EVENTS WHERE VEC < 3.0", "SELECT ID FROM EVENTS ORDER BY VEC",
                 "SELECT ID FROM EVENTS WHERE ID < 3 AND TAGS = 'a'", " ", "SELECT FOO FROM EVENTS",
             )
-            r2, err2, msg2 = neo_ekfind(ctx, q2)
+            r2, err2, msg2 = alm_ekfind(ctx, q2)
             @test err2 && !isempty(msg2) && r2 === nothing
         end
     end
@@ -1063,10 +1063,10 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
     ek_part("a result stays valid after its files are unloaded; unload and reload") do
         q = "SELECT E.ID, G.GNAME, L.TAG FROM EVENTS E, LINKS L, GROUPS G WHERE E.ID = L.EID AND L.GID = G.GID ORDER BY E.ID"
         res = ekfind(ctx, q)
-        before = neo_ek_result(res)
+        before = alm_ek_result(res)
         unload(ctx, paths[2])
         SPICE.unload(paths[2])
-        @test neo_ek_result(res) == before
+        @test alm_ek_result(res) == before
         @test ekntab(ctx) == c_ekntab() == 2
         @test [ektnam(ctx, n) for n in 1:2] == [c_ektnam(n) for n in 1:2]
         r = ek_compare_query(ctx, q)
@@ -1092,7 +1092,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         @test ekfind(ctx, "SELECT GID FROM GROUPS").nmrows == length(groups.rows)
         kclear(ctx)
         @test ekntab(ctx) == 0
-        @test neo_kind(() -> ekfind(ctx, "SELECT GID FROM GROUPS")) === :invalidquery
+        @test alm_kind(() -> ekfind(ctx, "SELECT GID FROM GROUPS")) === :invalidquery
     end
 
     ek_part("load errors: tables that do not fit") do
@@ -1121,9 +1121,9 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             SPICE.furnsh(base)
             ccall((:furnsh_c, EKLIB), Cvoid, (Cstring,), bad)
             kind = cspice_kind()
-            c = neo_context([base])
+            c = alm_context([base])
             @test kind !== :none
-            @test neo_kind(() -> furnsh(c, bad)) == kind
+            @test alm_kind(() -> furnsh(c, bad)) == kind
             @test ekntab(c) == 1 && ktotal(c, "EK") == 1
         end
         SPICE.kclear()
@@ -1139,7 +1139,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         path = c_ek_write(joinpath(mktempdir(), "longstr.bes"), [EKSegSpec("LONGSTR", cols, rows, true)])
         order = "SELECT ID FROM LONGSTR ORDER BY S"
         joined = "SELECT A.ID FROM LONGSTR A, LONGSTR B WHERE A.S = B.S"
-        c = neo_context([path])
+        c = alm_context([path])
         ids(q) = (r = ekfind(c, q); [ekgi(r, 1, k)[1] for k in 1:r.nmrows])
         @test ids(order) == [4, 2, 3, 1]
         @test ids(order * " DESC") == [1, 3, 2, 4]
@@ -1165,7 +1165,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
                 EKSegSpec("NANB", cols, rows([2.0, NaN, 1.0, 3.0, NaN, 0.5]), true),
             ]
         )
-        c = neo_context([path])
+        c = alm_context([path])
         try
             SPICE.furnsh(path)
             for q in (

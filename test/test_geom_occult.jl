@@ -33,7 +33,7 @@ occ_alloc_ep(ks, et, c) = @allocated occult(ks, 301, "ELLIPSOID", 10020, 10, "PO
     spk, tk = geo_occult_kernels()
     paths = [geo_kernels(; dsk = true)..., spk, tk]
     oracle_load(paths)
-    ctx = neo_context(paths)
+    ctx = alm_context(paths)
     rng = MersenneTwister(SEED + 105)
     seen = Set{Int}()
     ncontact = 0

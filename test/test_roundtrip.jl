@@ -77,7 +77,7 @@ group("roundtrip", Kernels.LSK, Kernels.DE440S) do
 
     set = (Kernels.LSK, Kernels.DE440S, bsp, tsc, tf, bc)
     oracle_load(set)
-    ctx = neo_context(set)
+    ctx = alm_context(set)
     ets = vcat(epochs[1], epochs[end], epochs[7], random_epochs(rng, nsample(30, 200), epochs[1], epochs[end]))
 
     @apart @testset "type 13 SPK written and read by Almanac" begin

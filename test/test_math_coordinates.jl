@@ -23,7 +23,7 @@ group("14. math: coordinates", Kernels.PCK11) do
     n = nsample(100, 400)
     t = Tally()
     oracle_load((Kernels.PCK11,))
-    ctx = neo_context((Kernels.PCK11,))
+    ctx = alm_context((Kernels.PCK11,))
     rpt() = rand(rng) < 0.2 ? rand(rng, SPECIAL_POINTS) : rvec(rng; special = 0.0)
     rang() = rand(rng) < 0.15 ? rand(rng, (0.0, pi, -pi, pi / 2, -pi / 2, 2pi)) : 4pi * rand(rng) - 2pi
     rrad() = rand(rng) < 0.05 ? 0.0 : rmag(rng)
@@ -33,19 +33,19 @@ group("14. math: coordinates", Kernels.PCK11) do
         for _ in 1:n
             p = rpt()
             r, a1, a2, z = rrad(), rang(), rang(), rmag(rng) * randn(rng)
-            for (name, neo, c) in (
+            for (name, alm, c) in (
                     (:reclat, reclat, CS.reclat), (:recrad, recrad, CS.recrad),
                     (:recsph, recsph, CS.recsph), (:reccyl, reccyl, CS.reccyl),
                 )
-                versus!(t, name, () -> neo(p), () -> c(p))
+                versus!(t, name, () -> alm(p), () -> c(p))
             end
-            for (name, neo, c) in (
+            for (name, alm, c) in (
                     (:latrec, latrec, CS.latrec), (:radrec, radrec, CS.radrec),
                     (:sphrec, sphrec, CS.sphrec), (:cyllat, cyllat, CS.cyllat),
                     (:latcyl, latcyl, CS.latcyl), (:cylsph, cylsph, CS.cylsph),
                     (:sphcyl, sphcyl, CS.sphcyl), (:sphlat, sphlat, CS.sphlat), (:latsph, latsph, CS.latsph),
                 )
-                versus!(t, name, () -> neo(r, a1, a2), () -> c(r, a1, a2))
+                versus!(t, name, () -> alm(r, a1, a2), () -> c(r, a1, a2))
             end
             versus!(t, :cylrec, () -> cylrec(r, a1, z), () -> CS.cylrec(r, a1, z))
             versus!(t, :cyllat, () -> cyllat(r, a1, z), () -> CS.cyllat(r, a1, z))
@@ -143,7 +143,7 @@ group("14. math: coordinates", Kernels.PCK11) do
         tk = joinpath(mktempdir(), "pgr.tk")
         write(tk, "\\begindata\nBODY499_PGR_POSITIVE_LON = 'EAST'\nBODY599_PGR_POSITIVE_LON = 'NORTH'\n\\begintext\n")
         SPICE.furnsh(tk)
-        ctx2 = neo_context((Kernels.PCK11, tk))
+        ctx2 = alm_context((Kernels.PCK11, tk))
         versus!(t, :recpgr, () -> recpgr(ctx2, "MARS", p, 3396.19, 0.00589), () -> CS.recpgr("MARS", p, 3396.19, 0.00589))
         versus!(t, :recpgr, () -> recpgr(ctx2, "JUPITER", p, 71492.0, 0.06), () -> CS.recpgr("JUPITER", p, 71492.0, 0.06))
         @test recpgr(ctx2, "MARS", p, 3396.19, 0.00589)[1] == recgeo(p, 3396.19, 0.00589)[1]

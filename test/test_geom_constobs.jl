@@ -107,7 +107,7 @@ co_alloc_cvt(ks, et, c, s) = @allocated spkcvt(ks, s, 1.0e8, 399, 1, et, 10013, 
                 () -> spkcvt(ctx, s, et, ctr, cref, et, outref, loc, cor, t)
             )
         end
-        @test neo_kind(() -> spkcpo(ctx, "MOON", et, "J2000", "OBSERVER", "LT", [1.0, 2.0], "EARTH", "IAU_EARTH")) == :badarg
+        @test alm_kind(() -> spkcpo(ctx, "MOON", et, "J2000", "OBSERVER", "LT", [1.0, 2.0], "EARTH", "IAU_EARTH")) == :badarg
         # CSPICE accepts a target that is the center of the observer, and an observer frame
         # centered on another body.
         for (t, cref) in (("EARTH", "IAU_EARTH"), ("MOON", "IAU_VENUS"))
@@ -115,7 +115,7 @@ co_alloc_cvt(ks, et, c, s) = @allocated spkcvt(ks, s, 1.0e8, 399, 1, et, 10013, 
             b = g_spkcpo(t, et, "J2000", "OBSERVER", "LT+S", p, "EARTH", cref)
             @test grel(a[1][1:3], b[1][1:3]) < CO_TOL.pos && grel(a[1][4:6], b[1][4:6]) < CO_TOL.vel
         end
-        @test neo_kind(() -> spkcvo(ctx, "MOON", et, "J2000", "OBSERVER", "LT", p, et, "EARTH", "IAU_EARTH")) == :badarg
+        @test alm_kind(() -> spkcvo(ctx, "MOON", et, "J2000", "OBSERVER", "LT", p, et, "EARTH", "IAU_EARTH")) == :badarg
     end
 
     @testset "no allocation and inferred types" begin
@@ -174,7 +174,7 @@ co_alloc_cvt(ks, et, c, s) = @allocated spkcvt(ks, s, 1.0e8, 399, 1, et, 10013, 
     # Regression: the body at the center of the point needed the frame at the epoch
     # (CSPICE gives the point itself, as `spkgeo` of a body relative to itself).
     @testset "the body at the center of the point" begin
-        c = neo_context(geo_kernels())
+        c = alm_context(geo_kernels())
         lmpool(
             c, [
                 "FRAME_MY_MOD = 1400001", "FRAME_1400001_NAME = 'MY_MOD'", "FRAME_1400001_CLASS = 5",

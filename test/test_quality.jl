@@ -29,7 +29,7 @@ nalloc_str2et(ctx, s) = @allocations str2et(ctx, s)
 nalloc_timout(ctx, et, pictur) = @allocations timout(ctx, et, pictur)
 
 group("8. quality gates", Kernels.FULL_SET_FILES...) do
-    ctx = neo_context(Kernels.full_set())
+    ctx = alm_context(Kernels.full_set())
     et = 1.2345e8
     iau_earth = Int(namfrm(ctx, "IAU_EARTH"))
     moon_pa = Int(namfrm(ctx, "MOON_PA"))

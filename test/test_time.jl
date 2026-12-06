@@ -43,7 +43,7 @@ function oracle_outcome(f)
 end
 
 "Value of `f()` from Almanac, or `nothing` if it throws a `SpiceError`."
-function neo_outcome(f)
+function alm_outcome(f)
     try
         return f()
     catch e
@@ -53,21 +53,21 @@ function neo_outcome(f)
 end
 
 """
-    compare_outcomes(what, inputs, oracle, neo; atol=0.0) -> NamedTuple
+    compare_outcomes(what, inputs, oracle, alm; atol=0.0) -> NamedTuple
 
-Run `oracle(x)` and `neo(x)` for every `x` of `inputs` and count the outcomes: `both`
+Run `oracle(x)` and `alm(x)` for every `x` of `inputs` and count the outcomes: `both`
 (two values), `rejected` (two rejections), `mixed` (one value and one rejection),
 `unequal` (two values that are not equal: `!==` for numbers within `atol`, `!=` for
 strings) and the largest absolute difference of two numeric values. The first
 disagreements are printed.
 """
-function compare_outcomes(what::AbstractString, inputs, oracle, neo; atol::Float64 = 0.0)
+function compare_outcomes(what::AbstractString, inputs, oracle, alm; atol::Float64 = 0.0)
     both = rejected = mixed = unequal = 0
     worst = 0.0
     shown = 0
     for x in inputs
         ref = oracle_outcome(() -> oracle(x))
-        got = neo_outcome(() -> neo(x))
+        got = alm_outcome(() -> alm(x))
         if ref === nothing && got === nothing
             rejected += 1
         elseif ref === nothing || got === nothing
@@ -610,7 +610,7 @@ end
 group("9. time subsystem against CSPICE", Kernels.LSK) do
     rng = MersenneTwister(SEED + 9)
     oracle_load([Kernels.LSK])
-    ctx = neo_context([Kernels.LSK])
+    ctx = alm_context([Kernels.LSK])
     ks = KernelSet(ctx)
     reset_timdef(ctx)
 
@@ -665,7 +665,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         # reject.
         cases = filter(!in(Set(stale)), unique(reduce(vcat, [corpus[name] for name in order])))
         for (f, cf) in ((str2et, :str2et_c), (utc2et, :utc2et_c))
-            got(s) = neo_kind(() -> f(ctx, s))
+            got(s) = alm_kind(() -> f(ctx, s))
             bad = [
                 (s, k, got(s)) for s in cases for k in (cspice_time_kind(cf, s),)
                     if k !== :none && got(s) !== :none && k !== got(s)
@@ -685,7 +685,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         r = compare_outcomes("str2et, malformed strings", TS_MALFORMED, SPICE.str2et, s -> str2et(ctx, s))
         @test r.mixed == 0 && r.unequal == 0
         @test r.rejected >= length(TS_MALFORMED) - 6
-        bad = [(s, neo_kind(() -> str2et(ctx, s)), cspice_time_kind(:str2et_c, s)) for s in TS_MALFORMED]
+        bad = [(s, alm_kind(() -> str2et(ctx, s)), cspice_time_kind(:str2et_c, s)) for s in TS_MALFORMED]
         filter!(x -> x[2] !== :none && x[2] !== x[3], bad)
         isempty(bad) || @info "malformed strings: kinds that differ from CSPICE" bad
         @test isempty(bad)
@@ -751,7 +751,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         end
 
         # `tparch`: the range check of one context, against CSPICE with the check on.
-        cctx = neo_context([Kernels.LSK])
+        cctx = alm_context([Kernels.LSK])
         tparch(cctx, " y e s ")                 # letter case and blanks are ignored
         c_tparch(t) = ccall((:tparch_c, SPICE.libcspice), Cvoid, (Cstring,), t)
         ranges = [
@@ -794,7 +794,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         # A defect of CSPICE N0067: `str2et` of a second 60 in a time zone
         # turns on the range check of `tparch` for the rest of the process (see
         # `oracle_unchecked`). In Almanac a conversion does not change the setting.
-        lctx = neo_context([Kernels.LSK])
+        lctx = alm_context([Kernels.LSK])
         leap = "1990-12-31 15:59:60 PST"            # the leap second at the end of 1990
         @test utc2et(lctx, "1996-02-30") == utc2et(lctx, "1996-03-01")
         @test str2et(lctx, leap) == SPICE.str2et(leap)
@@ -1120,7 +1120,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         for from in names, to in names, _ in 1:nsample(3, 25)
             tv = ts_timevector(rng, from)
             ref = oracle_ttrans(from, to, tv)
-            got = neo_outcome(() -> Almanac.ttrans(ctx, from, to, tv))
+            got = alm_outcome(() -> Almanac.ttrans(ctx, from, to, tv))
             if ref === nothing || got === nothing
                 nmixed += (ref === nothing) != (got === nothing)
                 continue
@@ -1291,7 +1291,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             end
             reset_timdef(ctx)
             # The defaults belong to one context: another context keeps its own.
-            other = neo_context([Kernels.LSK])
+            other = alm_context([Kernels.LSK])
             timdef(ctx, "SET", "SYSTEM", "TDB")
             @test timdef(other, "GET", "SYSTEM") == "UTC"
             @test str2et(ctx, "2000 Jan 1 12:00:00") == 0.0
@@ -1300,7 +1300,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             @test str2et(ks, "2000 Jan 1 12:00:00") == str2et(other, "2000 Jan 1 12:00:00")
             @test str2et(ks, "2000 Jan 1 12:00:00", Almanac.TimeDefaults("GREGORIAN", "TDB", "")) == 0.0
             # `tsetyr`: the interval of the years of two digits, for one context only.
-            yctx = neo_context([Kernels.LSK])
+            yctx = alm_context([Kernels.LSK])
             try
                 fails = Failures()
                 for bound in (1969, 1980, 2000, 1950, 2101, 1)
@@ -1384,7 +1384,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         if Threads.nthreads() < 2
             skip_notice("9. timdef and threads", "Threads.nthreads() == 1")
         else
-            c2 = neo_context([Kernels.LSK])
+            c2 = alm_context([Kernels.LSK])
             s = "2000 Jan 1 12:00:00"
             a = str2et(c2, s)                       # UTC default
             timdef(c2, "SET", "ZONE", "UTC+5:30")

@@ -70,7 +70,7 @@ group(
     @apart @testset "edits, furnsh, unload and kclear" begin
         set = [Kernels.LSK, Kernels.PCK11, ka, Kernels.DE440S]
         oracle_load(set)
-        ctx = neo_context(set)
+        ctx = alm_context(set)
         steps = 0
         check(what) = (
             bad = pw_pool_differences(ctx); steps += 1;
@@ -261,7 +261,7 @@ group(
     @apart @testset "expool, dtpool, gnpool, szpool, stpool, badkpv" begin
         set = [Kernels.LSK, Kernels.PCK11, Kernels.MOON_TF, ka]
         oracle_load(set)
-        ctx = neo_context(set)
+        ctx = alm_context(set)
         ks = KernelSet(ctx)
         long = [
             "PW_LONG = ( 'first part //', 'second part //', 'end.', 'alone', 'x //', 'y' )",
@@ -350,7 +350,7 @@ group(
         cw = SpiceContext()
         lmpool(cw, ["FRAME_é_NAME = 'WIDE'", "FRAME_é_CLASS = 4", "FRAME_é_CLASS_ID = 1999"])
         @test namfrm(cw, "WIDE") == 0
-        @test neo_kind(() -> ccifrm(cw, 4, 1999)) isa Symbol     # a SpiceError or a result
+        @test alm_kind(() -> ccifrm(cw, 4, 1999)) isa Symbol     # a SpiceError or a result
         @test stpool(ctx, "PW_NUM", 1, "//") === nothing
         @test stpool(ctx, "NOT_THERE", 1, "//") === nothing
         @test stpool(ctx, "PW_LONG", 0, "//") === nothing
@@ -382,7 +382,7 @@ group(
     @apart @testset "tables that are derived from the pool follow an edit" begin
         set = [Kernels.LSK, Kernels.PCK11, Kernels.DE440S]
         oracle_load(set)
-        ctx = neo_context(set)
+        ctx = alm_context(set)
         et = 1.234e8
         before = pxform(ctx, "J2000", "IAU_EARTH", et)
         pm = [200.0, 361.0, 0.0]
@@ -415,7 +415,7 @@ group(
         @test bodn2c(ctx, "PW_PROBE") === nothing && SPICE.bodn2c("PW_PROBE") === nothing
 
         # Another context does not see the edits.
-        other = neo_context(set)
+        other = alm_context(set)
         @test pxform(other, "J2000", "IAU_EARTH", et) == before
         @test namfrm(other, "PW_TK") == 0
         @test_throws MethodError pdpool(KernelSet(ctx), "X", [1.0])
@@ -424,7 +424,7 @@ group(
     @apart @testset "boddef" begin
         set = [Kernels.LSK, Kernels.PCK11]
         oracle_load(set)
-        ctx = neo_context(set)
+        ctx = alm_context(set)
         # CSPICE keeps these pairs for the whole process, also through `kclear`, so the
         # codes are ones that no other group uses.
         pairs = (
@@ -494,7 +494,7 @@ group(
     @apart @testset "watchers" begin
         set = [Kernels.LSK, ka]
         oracle_load(set)
-        ctx = neo_context(set)
+        ctx = alm_context(set)
         nsteps = 0
         same(agent) = (
             nsteps += 1; a = cvpool(ctx, agent); b = SPICE.cvpool(agent);
@@ -752,7 +752,7 @@ group(
     else
         @testset "threads: edits, queries and watchers on one context" begin
             set = [Kernels.LSK, Kernels.PCK11, Kernels.DE440S]
-            ctx = neo_context(set)
+            ctx = alm_context(set)
             ets = random_epochs(rng, 50, -5.0e8, 5.0e8)
             ref = [spkezr(ctx, 301, et, "J2000", "LT+S", 399)[1] for et in ets]
             radii = gdpool(ctx, "BODY399_RADII")

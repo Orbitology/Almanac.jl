@@ -172,7 +172,7 @@ const GFI_ANGLES = ("PHASE", "INCIDENCE", "EMISSION")
         sp = g_srfrec(301, 0.3, 0.2)
         cn = Window([0.0, 30 * day])
         c = collect(cn)
-        both(kind, neo, ora) = (@test neo_kind(neo) === kind; @test GFO.kind(ora) === kind)
+        both(kind, alm, ora) = (@test alm_kind(alm) === kind; @test GFO.kind(ora) === kind)
         # method, angtyp, target, illmn, fixref, abcorr, obsrvr, spoint, relate, refval,
         # adjust, step
         good = ("ELLIPSOID", "PHASE", "MOON", "SUN", "IAU_MOON", "LT+S", "EARTH", sp, "<", 1.2, 0.0, day)

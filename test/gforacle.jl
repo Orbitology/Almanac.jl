@@ -371,10 +371,10 @@ function gf_noise(value, et::Float64)
 end
 
 """
-    gf_compare(label, neo::Window, ref::Vector{Float64}; atol=2.0e-6, value=nothing,
+    gf_compare(label, alm::Window, ref::Vector{Float64}; atol=2.0e-6, value=nothing,
                vtol=0.0, wide=1.0) -> Bool
 
-True if the two windows have the same number of end points and each end point of `neo`
+True if the two windows have the same number of end points and each end point of `alm`
 agrees with the one of CSPICE. Two end points agree if they differ by no more than
 `atol` seconds. With a function `value(et)` they also agree if they differ by no more
 than `wide` seconds and the quantity has the same value at both, within `vtol`: this is
@@ -388,23 +388,23 @@ quantity has the extreme value to rounding is a correct answer. Records the
 largest difference under `label` and counts the call in `GF_COUNT[label]`.
 """
 function gf_compare(
-        label::AbstractString, neo::Window, ref::Vector{Float64};
+        label::AbstractString, alm::Window, ref::Vector{Float64};
         atol::Float64 = 2.0e-6, value = nothing, vtol::Float64 = 0.0, wide::Float64 = 1.0
     )
     GF_COUNT[label] = get(GF_COUNT, label, 0) + 1
-    if length(neo) != length(ref)
-        @info "window sizes differ" label neo = length(neo) cspice = length(ref)
+    if length(alm) != length(ref)
+        @info "window sizes differ" label alm = length(alm) cspice = length(ref)
         return false
     end
     ok = true
     for i in eachindex(ref)
-        d = abs(neo[i] - ref[i])
+        d = abs(alm[i] - ref[i])
         GF_MAXDIFF[label] = max(get(GF_MAXDIFF, label, 0.0), d)
         d <= atol && continue
         if value !== nothing && d <= wide
-            dv = abs(value(neo[i]) - value(ref[i]))
+            dv = abs(value(alm[i]) - value(ref[i]))
             dv <= vtol && continue
-            noise = gf_noise(value, neo[i])
+            noise = gf_noise(value, alm[i])
             dv <= 4 * noise && continue
             @info "end points differ, and the values too" label d dv vtol noise
         else

@@ -235,7 +235,7 @@ function oracle_load(paths)
 end
 
 "New explicit Almanac context with `paths` loaded in order."
-function neo_context(paths)
+function alm_context(paths)
     ctx = SpiceContext()
     for p in paths
         furnsh(ctx, p)
@@ -392,7 +392,7 @@ Base.@propagate_inbounds Base.getindex(z::ZeroBased{T, N}, i::Vararg{Int, N}) wh
     z.data[(i .+ 1)...]
 
 "The kind of the `Almanac.SpiceError` that `f()` throws, `:none` without one."
-function neo_kind(f)
+function alm_kind(f)
     try
         f()
     catch e

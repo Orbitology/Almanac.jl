@@ -76,7 +76,7 @@ group("3. derivatives", Kernels.FULL_SET_FILES...) do
     rng = MersenneTwister(SEED + 3)
     set = Kernels.full_set()
     oracle_load(set)
-    ctx = neo_context(set)
+    ctx = alm_context(set)
     epochs = record_safe_epochs(rng, 12)
 
     state_cases = [

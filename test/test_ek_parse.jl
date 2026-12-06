@@ -1129,7 +1129,7 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
     ccall((:eklef_c, DSKLIB), Cvoid, (Cstring, Ref{Cint}), ekpath, handle)
     c_check()
     try
-        ctx = neo_context(text)
+        ctx = alm_context(text)
         fx = (tables = ekq_catalogue(), ks = KernelSet(ctx), td = Almanac.TimeDefaults())
         report(name, list) = for (query, status, detail) in first(list, 12)
             println("  ", name, " ", status, ": ", first(query, 150), "\n      ", detail)
@@ -1255,7 +1255,7 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
             # A qualified order-by column before FROM, WHERE or SELECT: CSPICE writes no
             # sense, shifts the SELECT columns and signals a bug in name resolution; Almanac
             # throws before the search.
-            ectx = neo_context([ekpath])
+            ectx = alm_context([ekpath])
             for query in (
                     "SELECT ICOL FROM ALPHA ORDER BY ALPHA.ICOL WHERE ICOL > 1",
                     "FROM ALPHA ORDER BY ALPHA.ICOL SELECT ICOL",
