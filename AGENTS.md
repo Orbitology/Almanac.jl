@@ -227,7 +227,9 @@ NAIF page of the routine (``- [NAIF documentation of `name_c`](url)``).
   samples go in the exhaustive tier (`ALMANAC_TEST_FULL=1`, `nsample(fast, full)`).
 - CI tests Julia 1.10, which can allocate where later versions do not: after changing a
   hot path, run `quality` on Julia 1.10 too.
-- One check is outside `test/runtests.jl`. NAIF's test suite replays with
+- Two checks are outside `test/runtests.jl`. The CI job `trim` builds `test/trim` with
+  `juliac --trim=safe` and calls each entry point from C (`test/trim/driver.c`). NAIF's
+  test suite replays with
   `julia --project=test test/tspice/run.jl`: the first run downloads NAIF's archive,
   builds it with gcc and records the calls (about 2 GB), and later runs only replay
   them; `test/tspice/README.md` has the details. The `tspice` workflow runs it, in about

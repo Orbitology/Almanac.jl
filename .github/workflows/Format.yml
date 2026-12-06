@@ -9,7 +9,6 @@ concurrency:
 jobs:
   runic:
     name: Runic
-    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

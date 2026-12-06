@@ -211,6 +211,10 @@ such routine a label (column `class`) and a note, which `--update-baseline` keep
 ## Options
 
 - `--record` records again.
+- `--jobs N` sets the number of replay processes (default: the CPU threads, with at most
+  one per 3 GB of free memory).
+- `--no-oracle` replays without the check of the mismatches with CSPICE and without the
+  baseline.
 - `--julia-math` replays with Julia's functions (see above), without the comparison with
   the baseline and the coverage check.
 - `--dir DIR` takes the recording, the oracle and the results from `DIR` (default

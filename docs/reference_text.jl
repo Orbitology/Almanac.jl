@@ -8,7 +8,8 @@ using Almanac, Markdown, REPL
 function reference_text(outdir::AbstractString)
     src = joinpath(@__DIR__, "src", "reference")
     mkpath(outdir)
-    for page in filter(endswith(".md"), readdir(src))
+    pages = [relpath(joinpath(d, f), src) for (d, _, fs) in walkdir(src) for f in fs if endswith(f, ".md")]
+    for page in pages
         io = IOBuffer()
         inblock = false
         for line in eachline(joinpath(src, page))
@@ -25,6 +26,7 @@ function reference_text(outdir::AbstractString)
                 println(io, line)
             end
         end
+        mkpath(dirname(joinpath(outdir, page)))
         write(joinpath(outdir, page), take!(io))
     end
     return outdir
