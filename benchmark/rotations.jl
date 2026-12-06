@@ -6,6 +6,7 @@
 include("common.jl")
 using Almanac
 import SPICE
+include("loops.jl")
 
 require_kernels(Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC)
 
@@ -27,13 +28,6 @@ function loop_neo_pxder(ctx, epochs, from, to, v::Val{N}) where {N}
     acc = 0.0
     for et in epochs
         acc += pxder(ctx, from, to, et, v)[N + 1][1]
-    end
-    return acc
-end
-function loop_cspice_pxform(epochs, from, to)
-    acc = 0.0
-    for et in epochs
-        acc += SPICE.pxform(from, to, et)[1]
     end
     return acc
 end
@@ -68,7 +62,7 @@ function main()
         push!(rows, bench_row(g, "Almanac pxform, integer IDs", loop_neo_pxform, ctx, epochs, 1, toid; n))
         push!(rows, bench_row(g, "Almanac pxform, names", loop_neo_pxform, ctx, epochs, "J2000", to; n))
         push!(rows, bench_row(g, "Almanac pxder Val(0)", loop_neo_pxder, ctx, epochs, 1, toid, Val(0); n))
-        push!(rows, bench_row(g, "CSPICE pxform (SPICE.jl, names)", loop_cspice_pxform, epochs, "J2000", to; n))
+        push!(rows, bench_row(g, "CSPICE pxform (SPICE.jl, names)", loop_cspice_pxform, epochs, "J2000", to, 1; n))
         g = "sxform J2000 to $to"
         push!(rows, bench_row(g, "Almanac sxform, integer IDs", loop_neo_sxform, ctx, epochs, 1, toid; n))
         push!(rows, bench_row(g, "Almanac sxform, names", loop_neo_sxform, ctx, epochs, "J2000", to; n))

@@ -7,6 +7,7 @@ include("common.jl")
 include("anise.jl")
 using Almanac
 import SPICE
+include("loops.jl")
 
 require_kernels(Kernels.DE440S)
 
@@ -41,30 +42,6 @@ function loop_neo_ks(ks, epochs)
     acc = 0.0
     for et in epochs
         s, _ = spkezr(ks, EARTH, et, J2000, "NONE", MOON)
-        acc += s[1]
-    end
-    return acc
-end
-function loop_neo_der(ctx, epochs, v::Val{N}) where {N}
-    acc = 0.0
-    for et in epochs
-        jet = spkder(ctx, EARTH, et, J2000, MOON, v)
-        acc += jet[N + 1][1]
-    end
-    return acc
-end
-function loop_cspice_ezr(epochs, targ, obs)
-    acc = 0.0
-    for et in epochs
-        s, _ = SPICE.spkezr(targ, et, "J2000", "NONE", obs)
-        acc += s[1]
-    end
-    return acc
-end
-function loop_cspice_geo(epochs, targ, obs)
-    acc = 0.0
-    for et in epochs
-        s, _ = SPICE.spkgeo(targ, et, "J2000", obs)
         acc += s[1]
     end
     return acc
@@ -165,31 +142,31 @@ function main()
     push!(rows, bench_row(g, "Almanac spkezr, integer IDs, default context", loop_neo_default, epochs; n))
     push!(rows, bench_row(g, "Almanac spkezr, integer IDs, KernelSet", loop_neo_ks, ks, epochs; n))
     for N in 0:3
-        push!(rows, bench_row(g, "Almanac spkder Val($N)", loop_neo_der, ctx, epochs, Val(N); n))
+        push!(rows, bench_row(g, "Almanac spkder Val($N)", loop_neo_der, ctx, epochs, EARTH, J2000, nothing, MOON, Val(N); n))
     end
-    push!(rows, bench_row(g, "CSPICE spkezr (SPICE.jl, names)", loop_cspice_ezr, epochs, "EARTH", "MOON"; n))
-    push!(rows, bench_row(g, "CSPICE spkgeo (SPICE.jl, integer IDs)", loop_cspice_geo, epochs, EARTH, MOON; n))
+    push!(rows, bench_row(g, "CSPICE spkezr (SPICE.jl, names)", loop_cspice_ezr, epochs, "EARTH", "J2000", "NONE", "MOON"; n))
+    push!(rows, bench_row(g, "CSPICE spkgeo (SPICE.jl, integer IDs)", loop_cspice_geo, epochs, EARTH, "J2000", MOON, 1; n))
     alm === nothing ||
         push!(rows, bench_row(g, "ANISE spk_ezr (C interface)", loop_anise, alm, epochs, EARTH, MOON, out; n))
 
     g = "Earth rel. Moon, random order"
     push!(rows, bench_row(g, "Almanac spkezr, integer IDs, context", loop_neo_ids, ctx, shuffled, EARTH, MOON; n))
-    push!(rows, bench_row(g, "CSPICE spkezr (SPICE.jl, names)", loop_cspice_ezr, shuffled, "EARTH", "MOON"; n))
-    push!(rows, bench_row(g, "CSPICE spkgeo (SPICE.jl, integer IDs)", loop_cspice_geo, shuffled, EARTH, MOON; n))
+    push!(rows, bench_row(g, "CSPICE spkezr (SPICE.jl, names)", loop_cspice_ezr, shuffled, "EARTH", "J2000", "NONE", "MOON"; n))
+    push!(rows, bench_row(g, "CSPICE spkgeo (SPICE.jl, integer IDs)", loop_cspice_geo, shuffled, EARTH, "J2000", MOON, 1; n))
     alm === nothing ||
         push!(rows, bench_row(g, "ANISE spk_ezr (C interface)", loop_anise, alm, shuffled, EARTH, MOON, out; n))
 
     g = "Earth rel. Moon, 60 s apart"
     push!(rows, bench_row(g, "Almanac spkezr, integer IDs, context", loop_neo_ids, ctx, dense, EARTH, MOON; n))
-    push!(rows, bench_row(g, "CSPICE spkezr (SPICE.jl, names)", loop_cspice_ezr, dense, "EARTH", "MOON"; n))
-    push!(rows, bench_row(g, "CSPICE spkgeo (SPICE.jl, integer IDs)", loop_cspice_geo, dense, EARTH, MOON; n))
+    push!(rows, bench_row(g, "CSPICE spkezr (SPICE.jl, names)", loop_cspice_ezr, dense, "EARTH", "J2000", "NONE", "MOON"; n))
+    push!(rows, bench_row(g, "CSPICE spkgeo (SPICE.jl, integer IDs)", loop_cspice_geo, dense, EARTH, "J2000", MOON, 1; n))
     alm === nothing ||
         push!(rows, bench_row(g, "ANISE spk_ezr (C interface)", loop_anise, alm, dense, EARTH, MOON, out; n))
 
     g = "Moon rel. Sun, ordered"
     push!(rows, bench_row(g, "Almanac spkezr, integer IDs, context", loop_neo_ids, ctx, epochs, MOON, SUN; n))
-    push!(rows, bench_row(g, "CSPICE spkezr (SPICE.jl, names)", loop_cspice_ezr, epochs, "MOON", "SUN"; n))
-    push!(rows, bench_row(g, "CSPICE spkgeo (SPICE.jl, integer IDs)", loop_cspice_geo, epochs, MOON, SUN; n))
+    push!(rows, bench_row(g, "CSPICE spkezr (SPICE.jl, names)", loop_cspice_ezr, epochs, "MOON", "J2000", "NONE", "SUN"; n))
+    push!(rows, bench_row(g, "CSPICE spkgeo (SPICE.jl, integer IDs)", loop_cspice_geo, epochs, MOON, "J2000", SUN, 1; n))
     alm === nothing ||
         push!(rows, bench_row(g, "ANISE spk_ezr (C interface)", loop_anise, alm, epochs, MOON, SUN, out; n))
 
