@@ -10,6 +10,7 @@ isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
 import ForwardDiff
 import Adapt
+import JLArrays
 
 struct ToFloat32 end
 Adapt.adapt_storage(::ToFloat32, x::Array{Float64}) = Float32.(x)
@@ -228,6 +229,21 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
             (tab.t0, tab.dt, tab.nint, tab.ncoef, tab.maxerr)
         small = Almanac.EphemerisTable(SVector{6, Float64}(1, 2, 3, 4, 5, 6), 0.0, 2.0, 1, 2, 1, 2, 1, 0.0)
         @test isbits(small) && table_position(small, 1.5) == SVector(2.0, 5.0, 8.0)
+    end
+
+    @apart @testset "array of epochs" begin
+        tab = ephemeris_table(ctx, 301, t0, t1, "J2000", "NONE", 399)
+        rtab = Almanac.RotationTable(collect(1.0:(9 * 4 * 8)), 0.0, 1.0, 8, 4, 1, 2, 0.0)
+        lo, hi = table_span(tab)
+        ets = collect(range(lo, hi; length = 33))
+        rets = collect(range(0.0, 8.0; length = 33))
+        @test table_jet(tab, ets, Val(2)) == [table_jet(tab, et, Val(2)) for et in ets] &&
+            table_rotation(rtab, rets) == [table_rotation(rtab, et) for et in rets]
+        @test throws_kind(() -> table_state(tab, [lo, hi + 1.0]), :spkinsuffdata) &&
+            throws_kind(() -> table_rotation(rtab, [-1.0, 0.0]), :spkinsuffdata)
+        # A device array in, a device array out, as a CuArray on a GPU
+        gpu = table_state(Adapt.adapt(JLArrays.JLArray, tab), JLArrays.JLArray(ets))
+        @test gpu isa JLArrays.JLArray{SVector{6, Float64}, 1} && Array(gpu) == table_state(tab, ets)
     end
 
     @apart @testset "export as an SPK segment" begin

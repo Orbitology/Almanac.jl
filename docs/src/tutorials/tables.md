@@ -34,7 +34,7 @@ Epochs can be `ForwardDiff.Dual` numbers, also on the GPU.
 An epoch outside the table throws a [`SpiceError`](@ref) of kind `:spkinsuffdata`, as `spkezr` does for an epoch outside the kernels.
 
 !!! warning "Bounds check"
-    The test of the epoch is a bounds check, and `@inbounds` removes it, as GPU code requires. `table_position`, `table_state` and `table_jet` propagate `@inbounds` to it, so under `@inbounds` an epoch outside the table gives a wrong value, the extrapolation of the nearest interval, without an error.
+    For one epoch, the test of the epoch is a bounds check, and `@inbounds` removes it, as GPU code requires. `table_position`, `table_state` and `table_jet` propagate `@inbounds` to it, so under `@inbounds` an epoch outside the table gives a wrong value, the extrapolation of the nearest interval, without an error. The calls on an array of epochs test the smallest and the largest epoch once, before they evaluate each epoch without the bounds check, and need no `@inbounds`.
 
 ## Exact and interpolated tables
 
@@ -84,7 +84,7 @@ spkobj(path)
 
 ## Evaluate on a GPU
 
-Adapt.jl copies a table to a device array, and its evaluation compiles in a GPU kernel. `adapt` keeps the element type of the coefficients, whereas `CUDA.cu` converts them to `Float32`, with the error of the last row of the table above. Pass the epochs as `Float64` even with `Float32` coefficients: a `Float32` count of seconds past J2000 resolves only about a minute, so the table keeps its bounds and computes the offset of an epoch in `Float64`.
+Adapt.jl copies a table to a device array, and its evaluation compiles in a GPU kernel. `adapt` keeps the element type of the coefficients, whereas `CUDA.cu` converts them to `Float32`, with the error of the last row of the table above. Pass the epochs as `Float64` even with `Float32` coefficients: a `Float32` count of seconds past J2000 resolves only about a minute, so the table keeps its bounds and computes the offset of an epoch in `Float64`. Given an array of epochs, `table_position`, `table_state`, `table_jet` and the calls of rotation tables return an array of the same type, here a `CuArray` of `SVector`s, whereas a kernel written by hand calls the form on one epoch under `@inbounds`.
 
 ```julia
 using CUDA, Adapt
@@ -92,5 +92,5 @@ using CUDA, Adapt
 gpu = adapt(CuArray, tab)                   # Float64 coefficients
 gpu32 = cu(tab)                             # Float32 coefficients
 epochs = CuArray(collect(range(t0, t1; length = 10_000)))   # Float64, inside the table
-states = map(et -> @inbounds(table_state(gpu, et)), epochs)
+states = table_state(gpu, epochs)
 ```
