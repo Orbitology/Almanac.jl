@@ -1,11 +1,8 @@
 # Kernels, contexts and the kernel pool
 
 A call that reads kernels takes an optional [`SpiceContext`](@ref) or
-[`KernelSet`](@ref), written `[ctx,]`, as its first argument. Two kinds of call put it
-later. A call that fills a container takes the container first, as
-`ckcov!(cover, [ctx,] ck, ...)` and [`dskxv!`](@ref). [`add_ephemeris!`](@ref) and
-[`add_frame!`](@ref) take their function first, as `add_frame!(f, [ctx,] name, ...)`. A call that reads no kernel, such as
-`vnorm`, takes no context. [Contexts and threads](@ref) shows contexts in use.
+[`KernelSet`](@ref), written `[ctx,]` in its signature. A call that reads no kernel, such
+as `vnorm`, takes no context. [Contexts and threads](@ref) shows contexts in use.
 
 These calls take a `SpiceContext` and refuse a `KernelSet`:
 

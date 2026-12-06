@@ -10,7 +10,7 @@ calls throw a [`SpiceError`](@ref) when the program runs:
 | Call in a program compiled with `--trim` | Result |
 |---|---|
 | [`furnsh`](@ref) of a file path or of a kernel in memory | works |
-| [`add_ephemeris!`](@ref), with its function called at a `Float64` epoch or at the Taylor number of fixed order that [`spkder`](@ref) passes up to order 3 (order 1 with an aberration correction) | works |
+| [`add_ephemeris!`](@ref), with its function called at a `Float64` epoch or at the number that carries the time derivatives up to a fixed order (a Taylor number), which [`spkder`](@ref) passes up to order 3 (order 1 with an aberration correction) | works |
 | [`add_frame!`](@ref), with its function called at a `Float64` epoch or in `sxform`, a state in the frame and [`pxder`](@ref) up to order 3 | works |
 | A higher order of `spkder` or `pxder`, or a `ForwardDiff.Dual` epoch, that reaches one of these functions | `juliac` refuses to build the program |
 | `pxform`, `sxform`, `spkezr` and `spkpos` in a dynamic frame whose definition takes a velocity in another dynamic frame | works |
@@ -20,5 +20,6 @@ calls throw a [`SpiceError`](@ref) when the program runs:
 The `:recursiontoodeep` case occurs only with `--trim`: elsewhere, `pxder` and `spkder` in that frame return the derivatives.
 
 A call of `add_ephemeris!` or `add_frame!` at the top level of a module runs while
-`juliac` compiles the program. The program keeps the body or the frame, but not the
-compiled code of its function. Add the bodies and frames when the program runs.
+`juliac` compiles the program, which keeps the body or the frame
+but not the compiled code of its function, so add the bodies and frames when the program
+runs.

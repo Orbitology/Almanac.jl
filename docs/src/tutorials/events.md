@@ -1,4 +1,4 @@
-# Event searches
+# Find events
 
 The geometry finder, the `gf` calls, answers the question "when is this quantity equal to, above or below a value, or at an extremum?" Each search takes a confinement window, which holds the times to search, and returns the window on which the condition holds.
 

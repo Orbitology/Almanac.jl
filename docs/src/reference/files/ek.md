@@ -1,4 +1,4 @@
-# Event kernels
+# EK files
 
 An entry is the value of one column in one row: one element in a scalar column, one or
 more in an array column, or null in a column that allows nulls. A record is a row; the

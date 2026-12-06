@@ -1,4 +1,4 @@
-# Event searches and windows
+# Geometry finder and windows
 
 ## Geometry finder searches
 
