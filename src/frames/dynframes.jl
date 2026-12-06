@@ -65,9 +65,6 @@ function _dyn_frameid(ks::KernelSet, id, name, item)
     return n
 end
 
-"The body ID of a required definition item, as `zzdynbid_` (`_frame_bodyid`)."
-_dyn_bodyid(ks::KernelSet, id, name, item) = _frame_bodyid(ks.pool, ks.name2code, id, name, item)
-
 """
     _dyn_degrees(units) -> Float64
 
@@ -182,21 +179,21 @@ function _dyn_parse_vector(ks::KernelSet, fd::FrameDef, prefix::AbstractString)
     vdef = _squeeze(_dyn_char(pool, id, name, prefix * "VECTOR_DEF"))
     zero3 = zero(SVector{3, Float64})
     if vdef == "OBSERVER_TARGET_POSITION"
-        targ = _dyn_bodyid(ks, id, name, prefix * "TARGET")
-        obs = _dyn_bodyid(ks, id, name, prefix * "OBSERVER")
+        targ = _frame_bodyid(ks.pool, ks.name2code, id, name, prefix * "TARGET")
+        obs = _frame_bodyid(ks.pool, ks.name2code, id, name, prefix * "OBSERVER")
         corr = _dyn_abcorr(_dyn_char(pool, id, name, prefix * "ABCORR"), 1)
         return DynVector(1, axis, negate, corr.flags, targ, obs, 1, 1, 0, zero3)
     elseif vdef == "OBSERVER_TARGET_VELOCITY"
-        targ = _dyn_bodyid(ks, id, name, prefix * "TARGET")
-        obs = _dyn_bodyid(ks, id, name, prefix * "OBSERVER")
+        targ = _frame_bodyid(ks.pool, ks.name2code, id, name, prefix * "TARGET")
+        obs = _frame_bodyid(ks.pool, ks.name2code, id, name, prefix * "OBSERVER")
         cs = _dyn_char(pool, id, name, prefix * "ABCORR")
         frid = _dyn_frameid(ks, id, name, prefix * "FRAME")
         corr = _dyn_abcorr(cs, 2)
         class, center = _dyn_frameinfo(ks, frid, name)
         return DynVector(2, axis, negate, corr.flags, targ, obs, frid, class, center, zero3)
     elseif vdef == "TARGET_NEAR_POINT"
-        targ = _dyn_bodyid(ks, id, name, prefix * "TARGET")
-        obs = _dyn_bodyid(ks, id, name, prefix * "OBSERVER")
+        targ = _frame_bodyid(ks.pool, ks.name2code, id, name, prefix * "TARGET")
+        obs = _frame_bodyid(ks.pool, ks.name2code, id, name, prefix * "OBSERVER")
         cs = _dyn_char(pool, id, name, prefix * "ABCORR")
         fix = cidfrm(ks, targ)
         fix === nothing && throw(
@@ -233,7 +230,7 @@ function _dyn_parse_vector(ks::KernelSet, fd::FrameDef, prefix::AbstractString)
         if corr.uselt
             class, center = _dyn_frameinfo(ks, frid, name)
             if class != 1
-                obs = _dyn_bodyid(ks, id, name, prefix * "OBSERVER")
+                obs = _frame_bodyid(ks.pool, ks.name2code, id, name, prefix * "OBSERVER")
                 # The light time to the center of the frame is that of `spkpos`, which
                 # rejects a relativistic correction; in an inertial frame it is not used.
                 rel && throw(
@@ -245,7 +242,7 @@ function _dyn_parse_vector(ks::KernelSet, fd::FrameDef, prefix::AbstractString)
                 )
             end
         elseif corr.stellar
-            obs = _dyn_bodyid(ks, id, name, prefix * "OBSERVER")
+            obs = _frame_bodyid(ks.pool, ks.name2code, id, name, prefix * "OBSERVER")
         end
         spec = _squeeze(_dyn_char(pool, id, name, prefix * "SPEC"))
         if spec == "RECTANGULAR"
