@@ -1,6 +1,5 @@
-# Group 11: DAS files and the DLA segment list, against CSPICE. Each engine reads the files
-# that the other writes (in a temporary directory); the group also covers updates, comments,
-# the other byte order and every input check.
+# Group 11: DAS files and the DLA segment list against CSPICE; each engine reads the other's
+# files, also for updates, comments, the other byte order and input checks.
 
 # The default run compiles the test code at `@optlevel 0` (until the end of the file),
 # because compilation is most of its run time.
@@ -487,9 +486,8 @@ group("11. DAS files and DLA segment lists") do
             @test alm_kind(() -> f(h)) === :dasnosuchhandle
         end
         @test alm_kind(() -> dasrdi(h, 1, 1)) === :dasnosuchhandle
-        # The updates on a closed handle signal DASNOSUCHHANDLE, not
-        # `invalidaddress`: `dasudd` calls `daslla` first, which signals it before the
-        # addresses are checked.
+        # The updates on a closed handle signal DASNOSUCHHANDLE, not `invalidaddress`:
+        # `dasudd` calls `daslla` first, which signals it before the addresses are checked.
         @test alm_kind(() -> dasudd(h, 1, 1, [1.0])) === :dasnosuchhandle
         @test alm_kind(() -> dasudi(h, 1, 1, Cint[1])) === :dasnosuchhandle
         @test alm_kind(() -> dasudc(h, 1, 1, "a")) === :dasnosuchhandle
@@ -531,9 +529,8 @@ group("11. DAS files and DLA segment lists") do
         @test occursin("write", sprint(show, w))
         dascls(w)
 
-        # Updates outside the address spaces give the error kinds of CSPICE
-        # (`dasudd`, `dasudi`); then the same inside, with `dasudc`, on two copies of one
-        # file.
+        # Updates outside the address spaces give the CSPICE error kinds (`dasudd`,
+        # `dasudi`); then the same inside, with `dasudc`, on two copies of one file.
         cp(joinpath(dir, "generic.das"), joinpath(dir, "upd_c.das"))
         cp(joinpath(dir, "generic.das"), joinpath(dir, "upd_a.das"))
         ch = c_dasopw(joinpath(dir, "upd_c.das"))
@@ -589,9 +586,8 @@ group("11. DAS files and DLA segment lists") do
     end
 
     @apart @testset "(h) a closed file can be deleted" begin
-        # `dascls` of a read handle releases the memory maps, because Windows cannot delete
-        # a mapped file. `file_held` (Linux only) reads the open files and maps; on Windows
-        # `rm` is the check.
+        # `dascls` of a read handle releases the memory maps, since Windows cannot delete a
+        # mapped file. `file_held` (Linux) reads open files and maps; Windows: `rm`.
         path = joinpath(dir, "released.bds")
         dskcls(dskopn(path, "released", 0))
         @test !file_held(path)

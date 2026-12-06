@@ -1,7 +1,5 @@
-# Groups `ad_enzyme`, `ad_mooncake`, `ad_zygote` and `ad_tracked`: the derivatives of the AD
-# backends other than ForwardDiff equal the ForwardDiff derivatives, to the rounding of the
-# chain rule; `subpnt` and `sincpt` amplify it by about 60 and order 2 more, so those cases
-# have looser tolerances.
+# Groups `ad_*`: AD derivatives equal the ForwardDiff ones to chain-rule rounding; `subpnt`
+# and `sincpt` amplify it by about 60 (order 2 more): looser tolerances.
 
 import ForwardDiff
 import DifferentiationInterface as DI

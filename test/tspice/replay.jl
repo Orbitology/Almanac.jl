@@ -1,12 +1,8 @@
-# Replay of the SPICELIB calls of NAIF's test suite (tspice) against Almanac.jl, call by
-# call, in a new `SpiceContext` per family. The classes of a call are in
-# test/tspice/README.md. Output: a table per routine and `LOGDIR/replay.tsv`.
+# Replay of the SPICELIB calls of NAIF's tspice suite against Almanac, per `SpiceContext`.
 #     julia --project=test test/tspice/replay.jl LOGDIR [FAMILY ...]
 
-# TSPICE_MATH=core (the default) takes sin, cos, exp, ... from CORE-MATH, as the recording
-# does, and compares at zero tolerance. TSPICE_MATH=julia keeps Julia's functions and
-# compares within 1e-12 relative and 1e-14 absolute. TSPICE_RTOL and TSPICE_ATOL replace
-# either default.
+# TSPICE_MATH=core (default) takes sin, cos, exp, ... from CORE-MATH, as the recording does,
+# at zero tolerance; TSPICE_MATH=julia uses Julia's functions within 1e-12 relative.
 const MATH = get(ENV, "TSPICE_MATH", "core")
 MATH in ("core", "julia") || error("TSPICE_MATH=$MATH: give core or julia")
 MATH == "core" && include(joinpath(@__DIR__, "crmath.jl"))
@@ -19,10 +15,8 @@ MATH == "core" && (
         error("Almanac.rotate($CRMATH_X, 3) does not take its sine from CORE-MATH (crmath.jl)")
 )
 
-# With TSPICE_ORACLE=1 CSPICE also computes each mismatch: a call where Almanac agrees with
-# CSPICE and both differ from SPICELIB counts as `cspice` (vperp_c and the time defaults are
-# not translations of SPICELIB). cspice/build_cspice.sh builds the oracle; `oracle_env`
-# (oracle.jl) loads it from TSPICE_ORACLE_LIB.
+# With TSPICE_ORACLE=1 CSPICE also computes each mismatch; a call where Almanac agrees with
+# CSPICE and both differ from SPICELIB counts as `cspice` (vperp_c, time defaults).
 const ORACLE = get(ENV, "TSPICE_ORACLE", "0") == "1"
 # SPICE.jl is loaded also without the oracle: the wrappers below name its library
 import SPICE
@@ -76,10 +70,8 @@ function foreach_call(f, path; want = _ -> true)
         pending = nothing                   # a line read ahead
         lineno = 0
         nextline() = (pending === nothing ? (lineno += 1; readline(io)) : (l = pending; pending = nothing; l))
-        # The call that begins with the line `head`. A deeper call that begins before it
-        # ends (a routine of the log that it calls, such as GFREFN that GFEVNT calls
-        # through its argument) is read and passed to `f` first; the outputs of this one
-        # follow it. A call of the same depth or less ends this one without its outputs.
+        # The call that begins with line `head`; a deeper call that begins before it ends (a
+        # routine of the log, e.g. GFREFN in GFEVNT) is read and passed to `f` first.
         function read_call(head)
             parts = split(head)
             _, name, depth, fb = parts
@@ -238,10 +230,8 @@ function maxdiff(exp, got)
 end
 
 # --- the mapping of each routine ---------------------------------------------------------
-# A mapping takes the context and the input arguments by name, and returns `[(name, expected
-# values, actual values)]`. The default mapping calls the Almanac function of the same name
-# with the inputs in SPICELIB's order (the context first when a method exists) and pairs its
-# results with SPICELIB's outputs; a `found` output is `nothing` in Almanac.
+# A mapping takes the context and the input arguments by name and returns `[(name, expected,
+# actual)]`. The default calls the Almanac function of the same name.
 
 
 # Input arguments that SPICELIB needs and Almanac does not (sizes of output arrays).
@@ -368,9 +358,7 @@ end
 
 # --- files opened by handle ------------------------------------------------------------
 # The integer handles of SPICELIB in the log map to the handles that Almanac returned for
-# the same open. A file is opened in the working directory of the replay (new for each
-# family), not in the snapshot, which stays unchanged; a file that the open reads is first
-# copied from it.
+# the same open. Files open in the replay working directory, not in the snapshot.
 
 const OPENERS = r"^(daf|das|spk|ck|pck|ek|dsk|dla)(opn|opr|opw|onw|opa)$"
 const CLOSERS = r"^(daf|das|spk|ck|pck|ek|dsk)cls$"
@@ -464,9 +452,8 @@ function open_by_handle(ctx, c::Call)
     h = f(args...)
     k = findfirst(o -> o.name in HANDLE_ARGS, c.outputs)
     hid = k === nothing ? nothing : c.outputs[k].values[1]
-    # SPICELIB gives a file that is open for reading the same handle again and counts the
-    # opens; the file stays open until the last close. Almanac's handles are independent:
-    # the replay keeps the first and closes the new one.
+    # SPICELIB gives a file open for reading the same handle again and counts the opens.
+    # Almanac's handles are independent: the replay keeps the first and closes the new one.
     if hid !== nothing && get(HPATH, hid, nothing) == abspath(path) && get(HMAP, hid, nothing) isa Union{Almanac.DAFHandle, Almanac.DASHandle}
         h isa Almanac.DAFHandle ? Almanac.dafcls(h) : Almanac.dascls(h)
         LINKS[hid] = get(LINKS, hid, 1) + 1
@@ -681,14 +668,12 @@ function default_mapping(ctx, c::Call)
         n, m = jl(a["n"]), sizeof(a)
         v = Float64.(a[data].values)
         # a size or count that a vector of records cannot carry: Almanac takes the degree
-        # (or the size of a difference line) from the records, so the call has no
-        # counterpart (degree -1 of the type 20 writers, records of 3; no record of SPKW21)
+        # from the records, so the call has no counterpart (type 20 writers: degree -1)
         (m <= 0 || n < 0) && throw(NoCounterpart())
         (name in ("pckw20", "spkw20") && jl(a["polydg"]) < 0) && throw(NoCounterpart())
         (name == "spkw21" && n == 0) && throw(NoCounterpart())
-        # fewer values than the records need: a failed call whose degree disagrees with
-        # its data has no counterpart either; else the log lacks values, and Almanac's
-        # file misses the segment
+        # fewer values than the records need: a failed call whose degree disagrees with its
+        # data has no counterpart; else the log lacks values and the file misses the segment
         length(v) < n * m && (c.failed ? throw(NoCounterpart()) : (drop_handle(a["handle"].values[1]); throw(UnmappedHandle())))
         recs = [v[((k - 1) * m + 1):(k * m)] for k in 1:n]
         drop = ("handle", "n", "polydg", "dlsize")
@@ -698,9 +683,8 @@ function default_mapping(ctx, c::Call)
         return []
     end
     if name == "dskxsi"
-        # Almanac returns the point, the segment and the plate; SPICELIB the point, the
-        # handle, the descriptors and the plate as IC(1): the point and the plate are
-        # compared, and whether there is an intercept
+        # Almanac returns the point, segment and plate; SPICELIB also the handle and
+        # descriptors: the point, the plate and whether there is an intercept are compared
         a = Dict(x.name => x for x in c.inputs)
         any(x -> x.kind != 'c' && any(v -> v isa Symbol, x.values), values(a)) && throw(UnmappedHandle())
         # a negative surface count or output arrays too small for one value: Almanac
@@ -807,9 +791,8 @@ function default_mapping(ctx, c::Call)
         try
             f(args...)
         catch e
-            # SPICELIB closed a file with segments that a routine outside the log wrote
-            # (the CK and PCK writers of some families are not recorded): the later
-            # opens read SPICELIB's file from the snapshots.
+            # SPICELIB closed a file with segments that a routine outside the log wrote (not
+            # recorded for some families): later opens read it from the snapshots.
             (e isa SpiceError && e.kind === :nosegmentsfound && !c.failed) || rethrow()
             try
                 Almanac.dafcls(args[1])
@@ -891,18 +874,15 @@ function default_mapping(ctx, c::Call)
             haskey(LOADDIR, path) || isempty(LAST_LOAD[]) || (LOADDIR[String(path)] = LAST_LOAD[])
         end
         # Almanac's handle is 0 (documented), so the comparison says nothing; where SPICELIB
-        # reuses the number of an unloaded file, the mismatch kind depended on CSPICE's
-        # handles.
+        # reuses the number of an unloaded file, the mismatch kind depends on handles.
         filter!(p -> p[1] != "handle", pairs)
     end
     return pairs
 end
 
 # --- the files that the writers wrote ------------------------------------------------- At
-# the close of a file that SPICELIB wrote, the file that Almanac wrote is compared with the
-# copy that the recorder made, through Almanac's readers: the content, not the bytes, since
-# the layouts differ (a DAS file is segregated at the close, the reserved records of a DAF
-# are not kept).
+# At the close of a file that SPICELIB wrote, the Almanac file is compared with the
+# recorder's copy through Almanac's readers: content, not bytes (DAS files are segregated).
 
 """
 Add the pair `name` of SPICELIB's values `e` and Almanac's `g` to `pairs`: the lengths
@@ -1149,8 +1129,7 @@ end
 const NO_ORACLE = r"^(ek|das|daf|dla|spkw|ckw|pckw|spko|cko|pcko|dsko|dskw|dskcls|spkcls|ckcls|pckcls)"
 
 # CSPICE routines that SPICE.jl does not wrap (tangpt), or whose wrapper returns arrays of
-# the full size `maxn` (limbpt, termpt) or takes `abcorr` as a keyword (ilumin,
-# illumg), called as SPICE.jl calls the others.
+# full size `maxn` (limbpt, termpt) or takes `abcorr` as a keyword (ilumin, illumg).
 const SpD = Float64
 function cspice_tangpt(method, target, et, fixref, abcorr, corloc, obsrvr, dref, dvec)
     tanpt, srfpt, srfvec = zeros(3), zeros(3), zeros(3)
@@ -1244,8 +1223,7 @@ CSPICE_EXTRA["evsgp4"] = cspice_evsgp4
 CSPICE_EXTRA["azlcpo"] = cspice_azlcpo
 
 # Routines whose SPICE.jl wrapper takes other arguments than the log: general matrix
-# routines, spkaps, latsrf, srfnrm, dskrb2 and vequ. The matrix routines are called at the
-# level of the f2c translation (`mxvg_` ...), the others through the C interface.
+# routines, spkaps, latsrf, srfnrm, dskrb2, vequ. Matrix routines run at the f2c level.
 const SpI = Cint
 "An array of the log as a vector of doubles; an array of one value can come as a number."
 _dv(x) = Float64.(vec(vcat(x)))
@@ -1402,8 +1380,7 @@ end
 CSPICE_EXTRA["pltar"] = cspice_pltar
 CSPICE_EXTRA["pltvol"] = cspice_pltvol
 # swpool is mirrored into CSPICE as the loads are, so the watchers fill the CSPICE tables as
-# they fill SPICELIB's, and a call refused for a full table is refused by CSPICE too. Its
-# agents are kept, so that cspice_reset deletes their watchers.
+# they fill SPICELIB's; its agents are kept for cspice_reset.
 const ORACLE_AGENTS = Set{String}()
 function cspice_swpool(agent, nnames, names)
     push!(ORACLE_AGENTS, String(agent))
@@ -1506,15 +1483,13 @@ function _cspice_call(c::Call)
     name == "lmpool" && (args = Any[String.(c.inputs[1].values)])
     try
         r = in_snapshot(() -> f(args...), c)
-        # some wrappers of SPICE.jl (ltime, polyds, chbder, szpool, ...) do not check for
-        # an error: it would return garbage, and leave CSPICE in the error state, in
-        # which the next call, a load mirrored into CSPICE among them, does nothing
+        # some wrappers of SPICE.jl (ltime, polyds, chbder, szpool, ...) do not check for an
+        # error: they return garbage and leave CSPICE in the error state
         SPICE.handleerror()
         return r
     catch e
-        # an exception that is not an error of CSPICE (a MethodError of a call that does
-        # not fit SPICE.jl's signature) means the oracle did not answer: it is counted,
-        # so that a mapping fault does not pass for a disagreement with CSPICE
+        # an exception that is not an error of CSPICE (a MethodError of a call that does not
+        # fit the SPICE.jl signature) means the oracle did not answer: it is counted
         e isa SPICE.SpiceError || note_oracle_failure(name, e)
         return e
     end
@@ -1549,9 +1524,8 @@ or cannot watch one more variable.
 function cspice_reset()
     ORACLE_LAST[] = nothing
     ccall((:reset_c, SPICE.libcspice), Cvoid, ())
-    # KCLEAR keeps the watchers and the names of BODDEF. The watchers of the families
-    # fill the list of watched variables, and CSPICE's own routines then fail
-    # (KERVARSETOVERFLOW) in every later family of the process.
+    # KCLEAR keeps the watchers and the names of BODDEF. The watchers of the families fill
+    # the list of watched variables, and CSPICE routines then fail (KERVARSETOVERFLOW).
     foreach(cspice_dwpool, ORACLE_AGENTS)
     empty!(ORACLE_AGENTS)
     ccall((:zzbodrst_, SPICE.libcspice), Cint, ())
@@ -1559,9 +1533,8 @@ function cspice_reset()
     SPICE.timdef("SET", "CALENDAR", "GREGORIAN")
     SPICE.gfstol(1.0e-6)
     SPICE.timdef("SET", "SYSTEM", "UTC")
-    # the state is clean: the built-in body names, and room in the list of watched
-    # variables (ZZBODTRN registers its watcher only once per process, so a translation
-    # alone does not test it)
+    # the state is clean: the built-in body names, and room in the list of watched variables
+    # (ZZBODTRN registers its watcher once per process)
     earth = try
         code = SPICE.bodn2c("EARTH")
         SPICE.handleerror()
@@ -1867,10 +1840,8 @@ const MAPPINGS = Dict{String, Function}(
         )
         out = Dict(o.name => o for o in c.outputs)
         ei, gi = out["spaixi"].values, flat(i)
-        # the parts in use: the header and the coarse grid of NCGR cells, then, past the
-        # MAXCGR = 100000 cells of room, the pointers and lists. SPICELIB leaves the room
-        # past NCGR, and past the lists, as the caller's array had it (values of an earlier
-        # call); Almanac writes zeros.
+        # the parts in use: header, coarse grid of NCGR cells, then past MAXCGR cells the
+        # pointers and lists; SPICELIB keeps other room as it was, Almanac writes zeros.
         length(gi) >= 7 && gi[4] > 0 || return [("spaixd", out["spaixd"].values, flat(d)), ("spaixi", ei, gi)]
         ncgr = (gi[1] * gi[2] * gi[3]) ÷ gi[4]^3
         # the voxel pointers, the voxel-plate list, the vertex pointers and the
@@ -2020,10 +1991,8 @@ const MAPPINGS = Dict{String, Function}(
 )
 
 # --- the GF searches ---------------------------------------------------------------------
-#
-# The recorder logs a window as its size, cardinality and endpoints (CELL_ROUTINES of
-# cspice/tables.py), not the workspace. Almanac takes SPICELIB's arguments without MW, NW,
-# WORK and RESULT and returns a `Window`.
+# The recorder logs a window as size, cardinality and endpoints (CELL_ROUTINES of
+# cspice/tables.py). Almanac takes no MW, NW, WORK, RESULT and returns a `Window`.
 const GF_SEARCHES = Set(
     ["gfdist", "gfilum", "gfoclt", "gfpa", "gfposc", "gfrfov", "gfrr", "gfsep", "gfsntc", "gfsubc", "gftfov"]
 )
@@ -2168,8 +2137,7 @@ foreach(n -> (MAPPINGS[n] = gf_search_mapping), GF_SEARCHES)
 
 # --- the GF searches that take procedures --------------------------------------------
 # GFEVNT, GFFOVE and GFOCCE take the step, refinement, report and interrupt check as
-# procedures, which are not logged. Every tspice call passes GFSTEP, whose step is the last
-# that GFSSTP set, and GFREFN; Almanac takes the step as a number and gfrefn.
+# procedures, not logged; every call passes GFSTEP and GFREFN; Almanac takes a step number.
 "The step of SPICELIB's GFSTEP: the last that GFSSTP set in this family."
 const GF_STEP = Ref{Union{Nothing, Float64}}(nothing)
 
@@ -2223,10 +2191,8 @@ foreach(n -> (MAPPINGS[n] = gf_proc_mapping), ("gfevnt", "gffove", "gfocce"))
 
 # --- windows and sets
 # ----------------------------------------------------------------------
-#
-# A window or a set is logged as its size, its cardinality and its elements (CELL_ROUTINES
-# of cspice/tables.py). Almanac's windows and ID lists have no size, so a call that SPICELIB
-# refused for the size of a cell has no counterpart.
+# A window or set is logged as size, cardinality and elements (CELL_ROUTINES, tables.py).
+# Almanac's windows and ID lists have no size: a call refused for a size has no counterpart.
 const CELL_SIZE_ERRORS = union(
     GF_SIZE_ERRORS,
     Set(["SPICE(CELLTOOSMALL)", "SPICE(SETEXCESS)", "SPICE(SETTOOSMALL)", "SPICE(INVALIDSIZE)", "SPICE(INVALIDCARDINALITY)"]),
@@ -2335,9 +2301,8 @@ for (r, f) in (
     push!(CELL_NAMES, r)
 end
 
-# EKSSUM: the summary of a segment. The string length of a column of another type than
-# character is 1 in SPICELIB and 0 in Almanac (EKColumnAttr), and is compared for the
-# character columns only.
+# EKSSUM: the summary of a segment. The string length of a column that is not character is 1
+# in SPICELIB and 0 in Almanac (EKColumnAttr), and is compared for character columns only.
 MAPPINGS["ekssum"] = function (ctx, c)
     a = Dict(x.name => x for x in c.inputs)
     h = handle_value(a["handle"]); h === nothing && throw(UnmappedHandle())
@@ -2414,10 +2379,8 @@ in_snapshot(f, c::Call) = isempty(c.snapshot) ? f() : cd(f, c.snapshot)
 
 # --- replay ------------------------------------------------------------------------------
 
-# TSPICE_AUDIT=1 writes audit.tsv: per routine, the matches, those that compared no
-# value, those that compared fewer values than SPICELIB's outputs hold (`found` and the
-# outputs of NOTOUT aside), and the outputs that those left out. A routine with many of
-# either is a routine whose matches say little.
+# TSPICE_AUDIT=1 writes audit.tsv: per routine, the matches that compared no value or fewer
+# values than SPICELIB's outputs hold (`found`, NOTOUT aside), and the outputs left out.
 const AUDIT = get(ENV, "TSPICE_AUDIT", "0") == "1"
 const AUDITS = Dict{String, Vector{Int}}()
 
@@ -2442,10 +2405,8 @@ function audit!(name, c, result)
     return
 end
 
-# TSPICE_ORACLE_ALL=1 (with TSPICE_ORACLE=1) calls CSPICE for every call that returns
-# values, not only for the mismatches, and writes cspice_agreement.tsv: per routine, how
-# many calls of Almanac and of SPICELIB agree with CSPICE exactly, within `RTOL`, within
-# `NEAR`, or not. It measures how close each is to CSPICE; it does not change the counts.
+# TSPICE_ORACLE_ALL=1 (with TSPICE_ORACLE=1) calls CSPICE for every call that returns values
+# and writes cspice_agreement.tsv: per routine, agreement of Almanac, SPICELIB and CSPICE.
 const ORACLE_ALL = ORACLE && get(ENV, "TSPICE_ORACLE_ALL", "0") == "1"
 # n, Almanac exact/rtol/near/far, SPICELIB the same
 const AGREEMENT = Dict{String, Vector{Int}}()
@@ -2459,10 +2420,8 @@ function _agreement_level(x, o)
     return 4
 end
 
-# TSPICE_AGREE_ROWS=name,name,... (with TSPICE_ORACLE_ALL=1) also writes
-# agreement_rows.tsv: each call of these routines where Almanac is not equal to CSPICE to
-# the last bit, with the outputs that differ and the largest difference in units of the
-# last place of CSPICE's value.
+# TSPICE_AGREE_ROWS=name,name,... (with TSPICE_ORACLE_ALL=1) also writes agreement_rows.tsv:
+# calls of these routines where Almanac differs from CSPICE in the last bit.
 const AGREE_ROWS = Set(split(get(ENV, "TSPICE_AGREE_ROWS", ""), ',', keepempty = false))
 const AGREE_IO = Ref{Union{IO, Nothing}}(nothing)
 const CURRENT_FAMILY = Ref("")
@@ -2502,9 +2461,8 @@ function compare_all!(name, c, result)
     return
 end
 
-# Routines that a logged routine calls through a procedure argument (GFREFN, which
-# GFEVNT, GFFOVE and GFOCCE call) and that depend on their inputs only: the replay
-# compares these nested calls too. Other nested calls are part of their parent.
+# Routines that a logged routine calls through a procedure argument (GFREFN in GFEVNT,
+# GFFOVE, GFOCCE) and that depend on their inputs only: compared as nested calls too.
 const NESTED_COMPARED = Set(["gfrefn"])
 
 # The reasons of the skipped calls, per routine, for skips.tsv.
@@ -2556,9 +2514,8 @@ function note_skip(name, why)
     return nothing
 end
 
-# For selftest.jl: TSPICE_FAULT=value moves each floating-point output of Almanac by one
-# unit in the last place (`nextfloat`), which only a comparison at tolerance zero finds;
-# TSPICE_FAULT=kind changes the kind of each SpiceError.
+# For selftest.jl: TSPICE_FAULT=value moves each floating-point output of Almanac by one ulp
+# (`nextfloat`); TSPICE_FAULT=kind changes the kind of each SpiceError.
 const FAULT = get(ENV, "TSPICE_FAULT", "")
 
 function inject_fault(result)

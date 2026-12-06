@@ -1,7 +1,5 @@
-# Group: the time subsystem against CSPICE (strings, pictures, uniform scales, time vectors,
-# calendars, `timdef`). Both engines must give the same outcome (a value or a rejection) for
-# every input, and equal values. CSPICE keeps the `timdef` defaults in process-wide state,
-# so the parts that change them restore `GREGORIAN` and `UTC`.
+# Group: time against CSPICE (strings, pictures, scales, time vectors, calendars, `timdef`).
+# CSPICE keeps `timdef` defaults in global state: parts that change them restore them.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).
@@ -689,9 +687,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         filter!(x -> x[2] !== :none && x[2] !== x[3], bad)
         isempty(bad) || @info "malformed strings: kinds that differ from CSPICE" bad
         @test isempty(bad)
-        # The day arithmetic of CSPICE `ttrans` wraps in 32-bit integers, so a
-        # Julian date with a day number outside them gives a wrong ET; Almanac throws and
-        # agrees below the limit.
+        # The day arithmetic of CSPICE `ttrans` wraps in 32-bit integers, so a Julian date
+        # with a day number outside them gives a wrong ET; Almanac throws.
         ORACLE_CAST_X86 &&
             @test abs(SPICE.str2et("238409829538 JD") - (238409829538 - 2451545) * 86400.0) > 1.0e16
         for s in ("238409829538 Jd", "238409829538.5 JD")
@@ -726,8 +723,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
 
     @apart @testset "utc2et, tparse, tpictr, tparch" begin
         all_strings = reduce(vcat, [corpus[name] for name in order])
-        # A year or a day of 1e11 gives a day number outside 32 bits, which
-        # CSPICE wraps; Almanac throws.
+        # A year or day of 1e11 gives a day number past 32 bits, which CSPICE wraps: throws.
         # Regression: an hour of 6e10 wrapped in the normalization of the seconds.
         wraps = ("99999999999 Jan 1", "2000 Jan 99999999999", "2000-01-01T60000000000:00:00")
         for s in wraps
@@ -791,9 +787,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         tparch(cctx, "YEſ")
         @test tparse(cctx, "1996-02-30") == tparse("1996-03-01")
 
-        # A defect of CSPICE N0067: `str2et` of a second 60 in a time zone
-        # turns on the range check of `tparch` for the rest of the process (see
-        # `oracle_unchecked`). In Almanac a conversion does not change the setting.
+        # CSPICE N0067 defect: `str2et` of a second 60 in a time zone turns on the `tparch`
+        # range check for the rest of the process (`oracle_unchecked`). Almanac does not.
         lctx = alm_context([Kernels.LSK])
         leap = "1990-12-31 15:59:60 PST"            # the leap second at the end of 1990
         @test utc2et(lctx, "1996-02-30") == utc2et(lctx, "1996-03-01")
@@ -869,8 +864,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             @test r.mixed == 0 && r.unequal == 0 && r.both == 18
         end
         # Beyond the 32-bit day numbers `timout` writes the date of the wrapped day number,
-        # as CSPICE on x86, in every time system. CSPICE takes the day number from a C cast
-        # of a double, whose result depends on the processor.
+        # as CSPICE on x86, in every time system (a C cast of a double).
         @test timout(ctx, 1.9e14, "Wkd Mon DD YYYY HR:MN:SC.# ::TDB") == "Thu Jun 22 **** 13:46:41.0"
         cases = [
             (et, p) for et in (1.0e17, -1.0e17, 1.9e14, -1.9e14)
@@ -964,9 +958,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
     end
 
     @apart @testset "et2utc and etcal: at most 45 bytes, at any epoch" begin
-        # The longest results: 42 bytes in format C or D (a year of 7 digits, B.C. and 13
-        # decimals) and 45 bytes from `etcal` at the limit of its 32-bit day numbers, well
-        # inside the 63 bytes of a `String63`. An epoch that cannot be written throws.
+        # The longest results: 42 bytes in format C or D (7-digit year, B.C., 13 decimals)
+        # and 45 bytes from `etcal` at the 32-bit day limit; both fit `String63`.
         ets = [s * 10.0^e for e in -20:0.25:308 for s in (-1.0, 1.0)]
         append!(ets, [0.0, -0.0, NaN, Inf, -Inf, floatmax(), -floatmax(), nextfloat(0.0)])
         function nbytes(f, et)
@@ -1080,9 +1073,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
 
     @apart @testset "deltet agrees with unitim and ttrans" begin
         worst = 0.0; wref = 0.0; whole = true
-        # ET - UTC from the time vectors against `deltet`, away from the leap seconds.
-        # `deltet` evaluates the periodic term at a UTC epoch with the UTC value, so the two
-        # differ by the change of that term in about one minute (below 1e-7 s).
+        # ET - UTC from the time vectors against `deltet`, away from leap seconds: `deltet`
+        # evaluates the periodic term at a UTC epoch with the UTC value (below 1e-7 s).
         for et in modern[1:400]
             utc = Almanac.ttrans(ctx, "TDB", "FORMAL", (et,))[1]
             worst = max(worst, abs((et - utc) - deltet(ctx, et, "ET")), abs((et - utc) - deltet(ctx, utc, "UTC")))
@@ -1274,9 +1266,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             # a long s (U+017F) is not an S; `ucase_` changes ASCII letters only.
             @test throws_kind(() -> timdef(ctx, "GET", "ſYSTEM"), cspice_timdef("GET", "ſYSTEM", ""))
             @test throws_kind(() -> timdef(ctx, "ſET", "SYSTEM", "TDB"), cspice_timdef("ſET", "SYSTEM", "TDB"))
-            # TIMDEF reads the item and the value into variables of 16
-            # characters after `ljust_`, and the zone into 14 after the prefix `::`, so a
-            # character after that is ignored and a GET returns the value without blanks.
+            # TIMDEF reads the item and value into 16-character variables after `ljust_`,
+            # the zone into 14 after `::`: later characters are ignored.
             pad(s, n, tail) = rpad(s, n) * tail
             for (item, value) in (
                     (pad(" SYSTEM", 17, "X"), pad("tdb", 16, "XY")), ("ZONE", pad(" UTC+5", 15, "X")),

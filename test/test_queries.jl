@@ -1,7 +1,5 @@
-# Group: prepared queries (`state_query`, `rotation_query`, src/queries/queries.jl). A query
-# gives what `spkezr`, `spkpos`, `pxform` and `sxform` give for the same arguments, to the
-# last bit; the chain plans (src/queries/plans.jl) give the same results and errors as the
-# general path.
+# Group: prepared queries (`state_query`, `rotation_query`) give what `spkezr`, `spkpos`,
+# `pxform`, `sxform` give, bitwise; chain plans (queries/plans.jl) match the general path.
 
 using ForwardDiff
 

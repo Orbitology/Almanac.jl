@@ -223,8 +223,7 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
                 raw("empty.tls", ""),
                 raw("unknown.bin", "DAF/XYZ " * " "^1016),
                 # A vector still open at the end of the file keeps its values but makes no
-                # meta-kernel, so the file loads as a text kernel and lists no file. The
-                # second case is open because the line is cut at 132 characters.
+                # meta-kernel: it loads as a text kernel and lists no file.
                 mk("open.tm", "KERNELS_TO_LOAD = ('$tmp/naif0012.tls'"),
                 mk("cut.tm", "KERNELS_TO_LOAD = ('$tmp/naif0012.tls'" * " "^132 * ")"),
                 # A file that leaves KERNELS_TO_LOAD or PATH_VALUES open changes
@@ -497,10 +496,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
             @test alm_kind(alm) === c_kind(c) === kind
         end
         SPICE.dvpool("BODY399_MGMT_TEXT")
-        # Missing SPK data and missing leap seconds have the kind of the CSPICE
-        # message: with SPK files loaded one message covers an epoch outside the data and a
-        # body in no file, with no SPK file another, and without leap seconds it depends on
-        # the call.
+        # Missing SPK data and leap seconds have the CSPICE message kind: with SPK files one
+        # message covers an epoch outside the data and a body in no file; without, another.
         geo(targ, et) = ccall(
             (:spkgeo_c, SPICE.libcspice), Cvoid, (
                 Cint, Cdouble, Cstring, Cint,
@@ -649,10 +646,8 @@ group("6. kernel management", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.
     end
 
     @apart @testset "the registry of kinds holds the kinds that the source throws" begin
-        # The kinds are the lower-case symbols of the syntax trees of `src/` in the first
-        # argument of `SpiceError(...)`, in arguments handed on to it, and right of
-        # `kind = ...`. A kind from a table or a field is not seen; the constructor refuses
-        # an unregistered kind, so the suite fails where one is thrown.
+        # The kinds are the lower-case symbols in the first argument of `SpiceError(...)`,
+        # in arguments passed on, and after `kind = ...`; unknown kinds are refused.
         name(f) = f isa Symbol ? f : f isa Expr && f.head === :. && f.args[end] isa QuoteNode ?
             f.args[end].value : nothing
         islower(s) = all(c -> islowercase(c) || isdigit(c), string(s))

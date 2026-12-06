@@ -1,7 +1,5 @@
 # Group 3: time derivatives of states and rotations (`spkder`, `pxder`) against
-# `spkezr`/`sxform`, central differences and nested `ForwardDiff`. Tolerance: 40 times h^2/6
-# |f'''|. Test code compiles at `@optlevel 0` (until the end of the file); compilation
-# dominates.
+# `spkezr`/`sxform`, central differences, nested `ForwardDiff` (tolerance 40 h^2/6 |f'''|).
 
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
@@ -200,8 +198,7 @@ group("3. derivatives", Kernels.FULL_SET_FILES...) do
             X = sxform(ctx, from, to, et)
             @test isapprox(R, pxform(ctx, from, to, et); atol = 4eps())
             # `sxform` takes the PCK frame rate with the arithmetic of `tisbod_`, `pxder`
-            # the derivative of the evaluated matrix: the same function, rounded differently
-            # (6e-16 relative).
+            # the derivative of the evaluated matrix: same function, rounded differently.
             @test der_reldiff(dR, X[SVector(4, 5, 6), SOneTo(3)]) <= 2.0e-15
             Xc = SPICE.sxform(from, to, et)
             worst = max(worst, der_reldiff(dR, Xc[4:6, 1:3]))

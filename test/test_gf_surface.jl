@@ -1,7 +1,5 @@
-# Group: `gfsubc` and `gfsntc` against CSPICE, and the matching vector definitions of
-# `gfevnt`. End points agree within 2e-6 s (1 s where the coordinate is almost stationary,
-# 2e-5 s for a ray near the limb); coordinates constant to rounding are only checked for
-# acceptance.
+# Group: `gfsubc`, `gfsntc` against CSPICE and the `gfevnt` vector definitions; end points
+# agree within 2e-6 s (1 s near stationary, 2e-5 s near the limb).
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
@@ -232,8 +230,7 @@ gfs_constant(target, sys, crd) = crd == "ALTITUDE" ||
 
     @testset "gfsntc: a ray that meets the target for a part of each month" begin
         # The ray passes 0.0166 rad from the center of the Earth, so the intercept is always
-        # near the limb, where rounding of the ray is amplified: the tolerance of an end
-        # point is 2e-5 s.
+        # near the limb, where ray rounding is amplified: the end point tolerance is 2e-5 s.
         dvec = [1.0, 0.0166, 0.0]
         nexist = 0
         i = 0

@@ -118,9 +118,8 @@ end
         end
 
         @testset "threads keyword: the error of the serial search" begin
-            # With `threads = true` the caller gets the error of the first
-            # failing interval, as in the serial search, and not the `CompositeException` of
-            # `Threads.@threads`.
+            # With `threads = true` the caller gets the error of the first failing interval,
+            # as in the serial search, not the `CompositeException` of `Threads.@threads`.
             function caught(f)
                 try
                     f()

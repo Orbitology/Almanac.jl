@@ -1,7 +1,5 @@
-# Group: `gfdist`, `gfrr`, `gfsep`, `gfpa` and `gfevnt` against CSPICE. End points agree
-# within 2e-6 s. For range rate, and separation with stellar aberration, CSPICE decides "is
-# decreasing" from differences of velocities, so near an extremum an end point may differ
-# where the quantity has the same value at both epochs.
+# Group: `gfdist`, `gfrr`, `gfsep`, `gfpa`, `gfevnt` against CSPICE; end points agree to
+# 2e-6 s. CSPICE decides "is decreasing" of range rate and separation from velocity.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 
@@ -359,8 +357,7 @@ const GF_DAY = 86400.0
         cvals(vd) = ["MOON", "EARTH", "NONE", "LATITUDINAL", "LATITUDE", "IAU_EARTH", vd, " ", " ", " "]
         @test throws_kind(() -> ev("COORDINATE", cnames, cvals("VELOCITY")), :notsupported)
         # `gfevnt` checks the tolerance after the quantity, `adjust` and the empty window
-        # (`zzgfrelx`); for a coordinate `zzgfcslv` checks `adjust`, then the tolerance
-        # (VALUEOUTOFRANGE). CSPICE does nothing for a blank quantity name.
+        # (`zzgfrelx`); for a coordinate `zzgfcslv` checks `adjust`, then the tolerance.
         evt(q, names, vals, tol, adjust, w; op = "=") = gfevnt(
             ctx, GF_DAY, gfrefn, q, names, vals, nod, noi, nol, op, 1.0, tol, adjust, w
         )

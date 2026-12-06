@@ -262,10 +262,8 @@ group("14. math: coordinates", Kernels.PCK11) do
             "FEET", "INCHES", "STATUTE_MILES", "NAUTICAL_MILES", "YARDS", "LIGHTYEARS", "PARSECS", "SECONDS",
             "MINUTES", "HOURS", "DAYS", "JULIAN_YEARS", "TROPICAL_YEARS", "YEARS", "FURLONGS", "km", "Degrees ",
         )
-        # `convrt` multiplies by the input factor and divides by the output factor, after
-        # checking that the units have one class: the default run takes each unit as input
-        # and as output against one unit of each class and itself; the exhaustive run takes
-        # every pair.
+        # `convrt` multiplies by the input factor, divides by the output one, after checking
+        # the unit class: the default run takes each unit against one of each class.
         pairs = FULL ? [(a, b) for a in units for b in units] :
             [p for a in units for b in ("RADIANS", "KM", "SECONDS", a) for p in ((a, b), (b, a))]
         for (from, to) in pairs
@@ -280,9 +278,8 @@ group("14. math: coordinates", Kernels.PCK11) do
     end
 
     @apart @testset "differences against CSPICE" begin
-        # Sine and cosine of Julia and of the C library differ by one rounding for some
-        # arguments; a geodetic result has the conditioning of the near point (a point 1e5
-        # radii away has the rounding error of the distance).
+        # Julia and C library `sin`, `cos` differ by one rounding for some arguments; a
+        # geodetic result has the conditioning of the near point (1e5 radii away).
         e = 4eps()
         report!(
             t, "coordinates"; tol = e, tols = Dict(

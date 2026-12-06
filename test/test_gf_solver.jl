@@ -203,8 +203,7 @@ gfv_d3(t) = 1.0e-3 * ((t - 11.0) * (t - 17.5) + (t - 3.0) * (t - 17.5) + (t - 3.
             @test GFO.kind(() -> GFO.gfuds(f1, qdec, rel, refval, adjust, step, collect(cn))) === kind
         end
         # A NaN or infinite adjustment for a relation that takes none, and a negative
-        # infinite one, give the kinds of `zzgfrelx_`. CSPICE is not called: it aborts in
-        # `dpstr_`, which indexes its table of powers with the exponent of a NaN.
+        # infinite one, give `zzgfrelx_` kinds. CSPICE is not called: it aborts in `dpstr_`.
         for (kind, (rel, refval, adjust, step)) in (
                 (:invalidvalue, ("<", 0.0, NaN, 0.3)),
                 (:invalidvalue, ("=", 0.0, Inf, 0.3)),
@@ -214,9 +213,8 @@ gfv_d3(t) = 1.0e-3 * ((t - 11.0) * (t - 17.5) + (t - 3.0) * (t - 17.5) + (t - 3.
         end
         @test throws_kind(() -> gfudb(GFState(t -> true), 0.0, cn), :invalidstep)
         @test GFO.kind(() -> GFO.gfudb(t -> true, 0.0, collect(cn))) === :invalidstep
-        # Differences from CSPICE: a step below the spacing of floating-point numbers at the
-        # epoch (CSPICE loops for ever), and a NaN adjustment or reference value (CSPICE
-        # finds no event).
+        # Differences from CSPICE: a step below the floating-point spacing at the epoch
+        # (CSPICE loops for ever), and a NaN adjustment or reference value (no event).
         far = Window([1.0e9, 1.0e9 + 1.0])
         @test throws_kind(() -> gfudb(GFState(t -> true), 1.0e-9, far), :invalidstep)
         # the step function of the geometric searches, through the solver

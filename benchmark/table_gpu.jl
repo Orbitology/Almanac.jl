@@ -1,8 +1,5 @@
-# Ephemeris tables on a GPU: two tables built on the CPU, moved to the GPU and evaluated by
-# broadcast and in a kernel. CUDA.jl is not a dependency; run in a temporary environment:
-#     julia --startup-file=no -e 'using Pkg; Pkg.activate(temp=true);
-#         Pkg.develop(path="."); Pkg.add(["CUDA", "Adapt", "StaticArrays", "ForwardDiff"]);
-#         include("benchmark/table_gpu.jl")'
+# Ephemeris tables on a GPU; CUDA.jl is not a dependency, so use a temporary environment:
+#     Pkg.activate(temp=true); Pkg.develop(path="."); Pkg.add(["CUDA", "Adapt"])
 
 using Almanac, CUDA, Adapt, StaticArrays, LinearAlgebra, Printf
 import ForwardDiff

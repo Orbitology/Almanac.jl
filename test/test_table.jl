@@ -1,7 +1,5 @@
 # Group: ephemeris and rotation tables against CSPICE at random epochs. On the native grid
-# (geometric, inertial, SPK type 2) the table is the kernel polynomial: the position agrees
-# to 6e-16 relative and the velocity to 8e-13. An interpolated table agrees within `maxerr`
-# plus the difference of Almanac and CSPICE.
+# (geometric, inertial, SPK type 2) the table is the kernel polynomial.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).

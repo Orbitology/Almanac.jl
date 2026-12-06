@@ -1,6 +1,5 @@
 # Group: the EK query parser and `ekpsel` against CSPICE (`zzekencd_`, `ekfind_c`,
-# `ekpsel_c`). Deliberate differences are listed apart (see `_ek_encode_query`). Test code
-# compiles without optimization while this file runs; the last line restores it.
+# `ekpsel_c`). Test code compiles without optimization in this file.
 
 Base.Experimental.@optlevel 0
 
@@ -1253,8 +1252,7 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
                 join(("ICOL = $k" for k in 1:100), " OR ") * ")"
             @test ekq_compare(fx, nums) == (:signal, "buffertoosmall")
             # A qualified order-by column before FROM, WHERE or SELECT: CSPICE writes no
-            # sense, shifts the SELECT columns and signals a bug in name resolution; Almanac
-            # throws before the search.
+            # sense and shifts SELECT columns; Almanac throws before the search.
             ectx = alm_context([ekpath])
             for query in (
                     "SELECT ICOL FROM ALPHA ORDER BY ALPHA.ICOL WHERE ICOL > 1",
@@ -1285,10 +1283,8 @@ group("ek_parse: EK query parser against CSPICE", Kernels.LSK) do
                 nothing, true,
                 "Every query must contain a FROM clause. The FROM keyword was not found.",
             )
-            # A non-scalar column on the left of the first constraint, or in ORDER BY
-            # without a constraint before it: CSPICE prints the query up to an undefined
-            # position; Almanac prints the column name. After IS NULL CSPICE has stopped its
-            # check, and Almanac checks on.
+            # A non-scalar column left of the first constraint, or in ORDER BY with none
+            # before: CSPICE prints the query up to an undefined position, Almanac the name.
             for (query, msg) in (
                     "SELECT ICOL FROM ALPHA WHERE IARR = 1" =>
                         "Non-scalar column <IARR> having size 3 found in query constraint.",

@@ -1,7 +1,5 @@
-# Group: kernel-pool edits, the read calls that go with them, and the watchers, against
-# CSPICE; the whole pool is compared after each step. Differences from SPICE.jl: `gnpool`
-# returns the names in ascending order (CSPICE: hash order) and an empty vector if nothing
-# matches; `stpool` returns `nothing` for an absent string.
+# Group: kernel-pool edits, read calls and watchers against CSPICE; compared each step.
+# Differences from SPICE.jl: `gnpool` returns ascending names; `stpool` gives `nothing`.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).
@@ -466,9 +464,8 @@ group(
             @test cspice_kind() === kind
             @test throws_kind(() -> boddef(ctx, name, 7654326), kind)
         end
-        # A name over 36 characters counts by its first 36, as in `zzbodtrn`;
-        # the key is made from the compressed full name and cut, the name kept is the first
-        # 36 characters as given.
+        # A name over 36 characters counts by its first 36, as in `zzbodtrn`; the key is
+        # made from the compressed full name and cut; the name kept is the first 36.
         long = "PW  BODDEF  LONG  NAME  OF  MORE  THAN  36  CHARACTERS"
         # `boddef_c` directly: `SPICE.boddef` refuses a name of more than 35 characters.
         pw_both(
@@ -620,9 +617,8 @@ group(
     end
 
     @apart @testset "an empty vector left open at the end deletes the variable" begin
-        # `zzrvar` deletes the values of `A = (` before it reaches the end of
-        # the file and notifies no watcher. CSPICE is not called: it leaves a damaged
-        # name entry, and its next `kclear` signals an error (cspice_defects.md).
+        # `zzrvar` deletes the values of `A = (` before the end of the file and notifies no
+        # watcher. CSPICE is not called: it leaves a damaged name entry.
         for load! in ((ctx, lines) -> furnsh(ctx, pw_kernel("open_empty.tpc", lines)), lmpool)
             ctx = SpiceContext()
             pdpool(ctx, "PW_A", [5.0])
@@ -663,8 +659,7 @@ group(
         pcpool(ctx, "PW_CUT", ["a"^100])
         @test gcpool(ctx, "PW_CUT") == ["a"^80]
         # `lmpool` of a string over 80 characters: CSPICE N0067 (`zzrvbf`) writes past the
-        # slot of the value, so it is not called. Almanac keeps the first 80 characters,
-        # and the next value and the next variable are intact.
+        # value slot, so it is not called. Almanac keeps the first 80 characters.
         lmpool(ctx, ["PW_LONGSTR = ( '" * "a"^100 * "', 'b' )", "PW_NEXT = 'c'"])
         @test gcpool(ctx, "PW_LONGSTR") == ["a"^80, "b"]
         @test gcpool(ctx, "PW_NEXT") == ["c"]
@@ -727,9 +722,8 @@ group(
         end
     end
 
-    # NAIF_BODY_NAME and NAIF_BODY_CODE of the wrong types: `zzbodker` reads
-    # them with `gcpool` and `gipool`, which find neither, so it defines no names and
-    # signals nothing.
+    # NAIF_BODY_NAME and NAIF_BODY_CODE of the wrong types: `zzbodker` reads them with
+    # `gcpool` and `gipool`, which find neither, so it defines no names and signals nothing.
     @apart @testset "body name variables of the wrong type" begin
         for (i, lines) in enumerate(
                 (["NAIF_BODY_NAME = 5", "NAIF_BODY_CODE = 'PW_X'"], ["NAIF_BODY_NAME = ( 5, 6 )"])

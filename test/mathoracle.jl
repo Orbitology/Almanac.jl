@@ -1,7 +1,5 @@
-# CSPICE oracle of the `test_math_*` groups, calling the C library directly: `CS.name` is
-# `name_c`, `CS.name_` the f2c `name_`; a CSPICE error becomes a `CS.CError`. Argument
-# codes: d i b s by value; rd ri by reference; vN vector; mN matrix; fN Fortran-order
-# matrix; o-prefix outputs (od oi ob oN omN ofN); pl el plane and ellipse (opl oel outputs).
+# CSPICE oracle of the `test_math_*` groups: `CS.name` is `name_c`, `CS.name_` the f2c one.
+# Argument codes: d i b s value, rd ri reference, vN vector, mN/fN matrix, o outputs.
 
 module CS
 

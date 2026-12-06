@@ -1,6 +1,5 @@
-# Group: rotations against CSPICE. Error measure: absolute difference per matrix element
-# (elements are at most 1); the derivative block of `sxform` is divided by `RATE_SCALE`, so
-# both blocks share one threshold.
+# Group: rotations against CSPICE; error is the absolute difference per matrix element (at
+# most 1); the `sxform` derivative block is divided by `RATE_SCALE` to share one threshold.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).
@@ -108,9 +107,8 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
     end
 
     @apart @testset "built-in inertial pairs: one matrix on every path" begin
-        # The pairs of the 21 built-in inertial frames skip the chain lookups; the value
-        # is the same for a plain epoch, a series epoch and the jet, and the derivatives
-        # are exact zeros.
+        # The pairs of the 21 built-in inertial frames skip the chain lookups; value equal
+        # for a plain epoch, a series epoch and the jet, derivatives exactly zero.
         ks = KernelSet(ctx)
         et = 1.2345e8
         same = true; zeroder = true
@@ -130,8 +128,7 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
 
     @apart @testset "TK frames: MATRIX and QUATERNION as tkfram_" begin
         # A MATRIX that is not quite orthonormal and a QUATERNION that is not a unit:
-        # `sharpr_` and `vhatg_` take norms scaled by the largest component, and the
-        # result has no sine or cosine, so it is equal to CSPICE's to the last bit.
+        # `sharpr_`, `vhatg_` scale norms by the largest component: equal to CSPICE bitwise.
         defs = [
             (-1977101, "TKTEST_MATRIX", "MATRIX", "MATRIX", [0.48, 0.6, 0.64, -0.8, 0.0, 0.6, 0.36, -0.8, 0.48]),
             (-1977102, "TKTEST_QUAT", "QUATERNION", "Q", [0.3, -1.7, 2.2, 0.9]),
@@ -193,8 +190,7 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
     end
 
     # The rate of a binary PCK frame is that of `pckmat_` and `tisbod_` (`chbint_` to
-    # `eul2xf_`), not the derivative of a `Taylor` evaluation. `eul2xf_` uses `sin` and
-    # `cos`, whose last bit differs between Julia and the C library. Own random stream.
+    # `eul2xf_`), not the derivative of a `Taylor` evaluation. Own stream.
     @apart @testset "binary PCK rates as tisbod_" begin
         r2 = MersenneTwister(SEED + 201)
         n = 200
@@ -205,10 +201,8 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
         @test nexact >= 0.6 * 2n
     end
 
-    # A TK frame of ANGLES is `eul2m_`, which applies `rotate_` to the third
-    # angle and `rotmat_` to the other two; a sample is compared only where `rotate_` agrees
-    # to the last bit. The axes are read by `gipool_`, which rounds 2.5 to 3
-    # (`i_dnnt`), not to even. Own random stream.
+    # A TK frame of ANGLES is `eul2m_` (`rotate_` on the third angle, `rotmat_` on the
+    # others); compared only where `rotate_` agrees bitwise. `gipool_` rounds 2.5 to 3.
     @apart @testset "TK frames: ANGLES as tkfram_ and eul2m_" begin
         r2 = MersenneTwister(SEED + 202)
         id, name = -1977103, "TKTEST_ANGLES"
@@ -266,10 +260,8 @@ group("2. rotations against CSPICE", Kernels.TEXT_SET_FILES..., Kernels.MOON_BPC
     end
 
     @apart @testset "frame chains longer than 10 links, cycles, centers by name" begin
-        # CHAIN_k is relative to CHAIN_(k-1), CHAIN_1 to J2000; CHAIN_SIDE to CHAIN_3.
-        # `zzrefch0_` keeps 10 frames of the first chain and folds later links into the
-        # last, so the chain of the second frame meets J2000 rather than CHAIN_3.
-        # Quaternions need no trigonometry, so the matrices equal CSPICE's to the last bit.
+        # CHAIN_k is relative to CHAIN_(k-1), CHAIN_1 to J2000, CHAIN_SIDE to CHAIN_3;
+        # `zzrefch0_` keeps 10 frames of the first chain and folds the rest.
         defs = [(-1977200 - k, "CHAIN_$k", k == 1 ? "J2000" : "CHAIN_$(k - 1)", [1.0, 0.1k, -0.05k, 0.02k]) for k in 1:14]
         push!(defs, (-1977220, "CHAIN_SIDE", "CHAIN_3", [0.9, -0.2, 0.3, 0.1]))
         cyc = [(-1977231, "CHAIN_CYC_A", "CHAIN_CYC_B", [1.0, 0.0, 0.0, 0.0]), (-1977232, "CHAIN_CYC_B", "CHAIN_CYC_A", [1.0, 0.0, 0.0, 0.0])]

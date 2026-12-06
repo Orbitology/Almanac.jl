@@ -1,7 +1,5 @@
-# Group: thread safety by immutable snapshots; CSPICE is not called. The writer task cycles
-# one context through four load lists (base; + de430; + de430 + pck00010; + de430). Each
-# state and rotation query has exactly two valid answers, so a query that mixes two
-# snapshots gives neither.
+# Group: thread safety by immutable snapshots; CSPICE is not called. The writer cycles one
+# context through four load lists: a query has two valid answers, never a mixed one.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).

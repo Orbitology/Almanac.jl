@@ -1,6 +1,5 @@
-# Fixtures of the EK groups: direct calls into CSPICE (from the main task only) and
-# generated EK files. A model (`EKSegSpec`) is written by CSPICE or by Almanac with the same
-# calls. The C interface numbers segments, rows and elements from 0; the wrappers use 1.
+# Fixtures of the EK groups: direct CSPICE calls (main task only) and generated EK files.
+# The C interface numbers segments, rows and elements from 0; the wrappers use 1.
 
 isdefined(@__MODULE__, :DSKLIB) || include("dskfixtures.jl")
 

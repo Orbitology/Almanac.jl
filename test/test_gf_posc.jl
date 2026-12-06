@@ -1,6 +1,5 @@
-# Group: `gfposc` against CSPICE, with the branch cut of longitude and right ascension. End
-# points agree within 2e-6 s, or more where the coordinate is almost stationary and has the
-# same value at both epochs.
+# Group: `gfposc` against CSPICE, with the branch cut of longitude and right ascension; end
+# points agree within 2e-6 s, or more where the coordinate is almost stationary.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 
@@ -218,10 +217,8 @@ end
     end
 
     @testset "ABSMIN and ABSMAX of longitude with adjust and no extremum" begin
-        # A defect of CSPICE N0067 (`zzgflong`): when no region holds an
-        # extremum, CSPICE reads the first interval of the empty window to apply the adjust
-        # value, so it is not called. At this epoch the Moon seen from the Earth is on the
-        # negative x axis of J2000, in none of the regions where extrema are searched.
+        # CSPICE N0067 defect (`zzgflong`): when no region holds an extremum, CSPICE reads
+        # the first interval of the empty window, so it is not called. The Moon is on -x.
         t = 1.0125953371533352e8
         p = spkpos(ctx, "MOON", t, "J2000", "NONE", "EARTH")[1]
         @test p[1] < 0 && abs(p[2] / p[1]) < 1.0e-12
@@ -232,10 +229,8 @@ end
     end
 
     @testset "longitude and right ascension of reclat_, as zzgfcoq" begin
-        # `zzgfcoq` and `zzgflong` take the azimuth from the Fortran `reclat_`
-        # and `recrad_` (arc tangent of the raw components), not from `reclat_c` and
-        # `recrad_c`. Random vectors match `reclat_` bit for bit and the library within 4
-        # ulps; denormal x and y match the library bit for bit.
+        # `zzgfcoq` and `zzgflong` take the azimuth from Fortran `reclat_`, `recrad_`, not
+        # the `_c` ones. Random vectors match `reclat_` bitwise, the library within 4 ulps.
         r2 = MersenneTwister(SEED + 6301)
         qlon = Almanac._gf_position_coordinate(
             ks, "MOON", "J2000", "LT+S", "EARTH", "LATITUDINAL", "LONGITUDE"
@@ -271,9 +266,8 @@ end
     end
 
     @testset "planetographic coordinates without a lookup in the kernel pool" begin
-        # The coordinates of a planetographic longitude equal those of `recpgr`
-        # bit for bit, and the conversion does not allocate. `recpgr` reads the sense of the
-        # longitude from the pool at each evaluation.
+        # Planetographic longitude coordinates equal those of `recpgr` bitwise, without
+        # allocation; `recpgr` reads the longitude sense from the pool at each evaluation.
         r3 = MersenneTwister(SEED + 6302)
         for (targ, frame) in (("SUN", "IAU_MARS"), ("MOON", "IAU_EARTH"))
             q = Almanac._gf_position_coordinate(

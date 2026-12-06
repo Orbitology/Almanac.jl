@@ -1,7 +1,5 @@
-# Kernels that the CK and SCLK groups write for themselves: a type 1 SCLK text kernel, a
-# frame kernel and CK files from the CSPICE writers, loaded with both engines. The writers
-# are called through `ccall`: the SPICE.jl wrappers of types 2 and 3 pass one record fewer
-# than given, and `ckw04*_` and `ckw06_` have no C wrapper.
+# Kernels that the CK and SCLK groups write (SCLK type 1, frame kernel, CSPICE-written CKs).
+# The writers are called by `ccall`: SPICE.jl wrappers of types 2, 3 pass one record fewer.
 
 module CKFix
 

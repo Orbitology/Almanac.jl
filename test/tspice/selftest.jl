@@ -1,8 +1,5 @@
-# Self-test of the gate of run.jl. DIR is a recording with the families F_LTIME, F_POOL,
-# F_DWPOOL and F_TANGPT3, the oracle and CORE-MATH; each case runs run.jl on a copy and
-# checks the exit status (0 as recorded, 1 for a mismatch outside the baseline or a
-# TSPICE_FAULT, 2 for an unusable recording). One case checks that the oracle has no state.
-#     julia --project=test test/tspice/selftest.jl [DIR]
+# Self-test of the gate of run.jl: DIR holds a recording, the oracle and CORE-MATH.
+#     julia --project=test test/tspice/selftest.jl [DIR]  (each case runs run.jl on a copy)
 
 const HERE = @__DIR__
 include(joinpath(HERE, "oracle.jl"))

@@ -1,6 +1,5 @@
-# Group: states against CSPICE. Error measure: |Almanac - CSPICE| per component, absolute
-# and relative to the norm of the CSPICE vector; the assertions are on the quantiles q75 and
-# q99 of the relative difference and on the maximum absolute difference.
+# Group: states against CSPICE; error is |Almanac - CSPICE| per component, absolute,
+# relative. Assertions: quantiles q75, q99 of relative error; maximum absolute error.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).

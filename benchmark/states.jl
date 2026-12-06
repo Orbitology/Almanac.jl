@@ -1,6 +1,4 @@
-# State benchmark of Almanac, CSPICE (SPICE.jl) and ANISE (anise_jll, optional; see
-# `anise.jl`): 100 epochs on de440s.bsp, Earth relative to Moon, J2000. The engines are
-# compared first. ALMANAC_BENCH_ANISE_THREADS=1 adds the threaded ANISE row.
+# State benchmark: Almanac, CSPICE, ANISE (optional); `ALMANAC_BENCH_ANISE_THREADS=1`: more.
 #     julia --startup-file=no --threads=8 --project=benchmark benchmark/states.jl
 
 include("common.jl")

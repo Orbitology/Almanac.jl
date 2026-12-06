@@ -1,7 +1,5 @@
-# C entry points that call the public functions of every area of Almanac, for `juliac
-# --trim=safe`; `test/trim/check.jl` compares each with the same calls run in Julia.
-# `probe_init` takes the test kernel directory and an empty one for the writers; the others
-# take no argument and return a `Float64` checksum, or NaN if a call throws.
+# C entry points that call the public functions of every area, for `juliac --trim=safe`.
+# `probe_init` takes the kernel directory and an empty one for writers; others return a sum.
 module AlmanacTrimProbe
 
 using Almanac
@@ -91,8 +89,7 @@ function frames()
 end
 
 # Two dynamic frames: PROBE_SUN, the Earth-Sun two-vector frame, and PROBE_SUN_MEAN,
-# whose secondary vector is the velocity of the Moon in PROBE_SUN (a dynamic frame that
-# needs a dynamic frame).
+# with the Moon velocity in PROBE_SUN as secondary vector (dynamic on dynamic).
 const DYN_TEXT = """
 KPL/FK
 
@@ -151,9 +148,8 @@ function dynframes()
     d = pxform("J2000", "PROBE_SUN_MEAN", ET)
     e = sxform("J2000", "PROBE_SUN_MEAN", ET)
     f = spkezr("MOON", ET, "PROBE_SUN_MEAN", "LT+S", "EARTH")[1]
-    # The derivative of a frame nested in another dynamic frame has a number type nested
-    # in `Taylor` twice, which a program compiled with `--trim` cannot evaluate: it
-    # throws `:recursiontoodeep` there, and Julia returns the derivative.
+    # The derivative of a frame nested in another dynamic frame has a number type nested in
+    # `Taylor` twice, which `--trim` cannot evaluate: it throws `:recursiontoodeep`.
     g = try
         pxder("J2000", "PROBE_SUN_MEAN", ET, Val(1))
         1.0

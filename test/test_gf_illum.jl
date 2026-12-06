@@ -1,6 +1,5 @@
-# Group: `gfilum` against CSPICE, and the `ILLUMINATION ANGLE` quantity of `gfevnt`. End
-# points agree within 2e-6 s, or within 1 s where the angle is almost stationary and has the
-# same value within 1e-12 rad.
+# Group: `gfilum` against CSPICE and the `ILLUMINATION ANGLE` quantity of `gfevnt`; end
+# points agree within 2e-6 s, or 1 s where the angle is almost stationary.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")

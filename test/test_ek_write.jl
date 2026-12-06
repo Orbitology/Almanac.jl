@@ -1,7 +1,5 @@
-# Group EK 3: writing EK files, against CSPICE. Both engines write a seeded random model
-# and apply random edit scripts with the same calls; the DAS address spaces of the files
-# must be equal word for word. CSPICE reads and queries the files of Almanac, and every
-# input check gives the error of CSPICE.
+# Group EK 3: writing EK files against CSPICE: both engines write a seeded random model and
+# the same random edits; DAS address spaces equal word for word. CSPICE reads Almanac's.
 
 # The code of the EK groups mostly runs once, so the test module is compiled without
 # optimization while this file runs; the last line restores the level.
@@ -393,9 +391,7 @@ group("EK write: trees of depth 3 (records, indexes, data pages)") do
     rng = MersenneTwister(SEED + 3)
     nrows = 5600
     # CSPICE writes DEEP row by row in 51 s, so the default run compares word for word only
-    # the segments of the fast writers (trees of depth 3). There Almanac alone writes KEYS
-    # row by row, and both engines edit and read it; the exhaustive run compares the
-    # row-by-row segments.
+    # fast-writer segments (depth 3); Almanac alone writes KEYS row by row.
     deepslow = FULL ? [ekw_deep_segment(rng, "DEEP", nrows)] : EKSegSpec[]
     deep = [deepslow..., ekw_deep_segment(rng, "DEEP", nrows; fast = true)]
     keyslow = ek_random_segment(rng, "KEYS", EKW_KEY_COLS, 6000; keyrange = 1:3000)
@@ -446,10 +442,8 @@ group("EK write: trees of depth 3 (records, indexes, data pages)") do
 end
 
 group("EK write: fast trees of depth 3 whose middle nodes have the fewest children") do
-    # 5167 rows (the smallest count of depth 3): a middle node of 2583 keys gets 42 children
-    # (`reqsiz <= maxsiz` of `zzektr1s`); 5600 and 6000 rows take the other branch. CSPICE
-    # gives those children overlapping keys, so its file cannot be read; Almanac writes a
-    # valid tree.
+    # 5167 rows (smallest depth 3): a middle node of 2583 keys gets 42 children (`reqsiz <=
+    # maxsiz`, `zzektr1s`); 5600, 6000 rows take the other branch. CSPICE: unreadable file.
     dir = mktempdir()
     rng = MersenneTwister(SEED + 9)
     cols = [EKColSpec("K", :INT; indexed = true)]
@@ -695,8 +689,7 @@ group("EK write: edits of fast-loaded segments and of cut strings, which fail in
     nent, bad = ekw_read_check(pn, [EKSegSpec("T", scol, Vector{Any}[Any[Any["abcd"]]], false)])
     @test bad == 0 && nent == 1
     # 3. The record pages of a fast load have the link count 0. CSPICE frees such a page
-    #    with the first row that is deleted, and new rows then take the place of the
-    #    other rows of the page.
+    # with the first deleted row, and new rows take the place of the other rows of the page.
     kcol = [EKColSpec("K", :INT)]
     function recfile(w, name)
         path = ekw_write(
@@ -725,9 +718,8 @@ group("EK write: edits of fast-loaded segments and of cut strings, which fail in
     end
     @test recfile(EKW_C, "c_rec.bes") != [20, 30, 40, 50]             # the defect of CSPICE
     @test recfile(EKW_N, "n_rec.bes") == [20, 30, 40, 50]
-    # 4. The fast writers of the array columns give a data page no link for an entry
-    #    that continues on it. CSPICE frees such a page when the entries that start on
-    #    it are replaced, and the next entry is then written over the end of another.
+    # 4. The fast writers of array columns give a data page no link for an entry that
+    # continues on it; CSPICE frees it when entries starting on it are replaced.
     acol = [EKColSpec("IV", :INT; size = 200)]
     function arrfile(w, name)
         path = ekw_write(
@@ -910,10 +902,8 @@ group("EK write: input checks give the errors of CSPICE") do
     hn = Almanac.ekopw(pn)
     checked = 0
     mismatch = String[]
-    # Both engines fail with the same kind. The call `w.fname(h, args...)` (no `h` for
-    # `handle=false`) is data, since closures compile slowly. `oracle=false` takes `expect`
-    # in place of CSPICE: `ekacei_` and `ekucei_` read an unset segment descriptor for a bad
-    # segment number and search for minutes.
+    # Both engines fail with the same kind. `oracle=false` takes `expect` for CSPICE:
+    # `ekacei_`, `ekucei_` read an unset descriptor for a bad segment (minutes).
     function same(
             name, fname::Symbol, @nospecialize(args...); expect = nothing, handle::Bool = true,
             oracle::Bool = true
@@ -975,9 +965,8 @@ group("EK write: input checks give the errors of CSPICE") do
         "fixed-count and other columns", :ekbseg, "T", ["A", "B"],
         ["DATATYPE = INTEGER", "DATATYPE = INTEGER, FIXED_COUNT = TRUE"]; expect = :badattributes
     )
-    # Segment and row numbers. `_ekw_segment` checks the segment number of the record calls
-    # and `_ekw_locate` segment, column and row of the entry calls: both bounds through one
-    # call of each kind, one bad number through the others.
+    # Segment and row numbers: `_ekw_segment` checks the segment of record calls,
+    # `_ekw_locate` segment, column, row of entry calls: both bounds, one bad number.
     for segno in (0, 3)
         same("ekappr segment $segno", :ekappr, segno; expect = :invalidindex)
         same("ekacei segment $segno", :ekacei, segno, 1, "I", [1], false; expect = :invalidindex, oracle = false)
@@ -1097,9 +1086,8 @@ group("EK write: input checks give the errors of CSPICE") do
     for (fname, args) in calls
         same("$fname with a read handle", fname, args...; expect = :dasinvalidaccess)
     end
-    # The add calls check the write access after the other checks. CSPICE meets
-    # the access at the first write, after the checks of `zzekad01` to `zzekad06`, and the C
-    # wrapper checks the column name first.
+    # The add calls check the write access after the other checks: CSPICE meets it at the
+    # first write, after `zzekad01`-`zzekad06`; the C wrapper checks the column name first.
     same("ekacei null without nulls, read handle", :ekacei, 1, 1, "I", [0], true; expect = :badattribute)
     same("ekacei full entry, read handle", :ekacei, 1, 1, "I", [5], false; expect = :nonemptyentry)
     same("ekacei wrong entry size, read handle", :ekacei, 1, 1, "IA", [1, 2], false; expect = :invalidcount)
@@ -1182,10 +1170,8 @@ group("EK write: input checks give the errors of CSPICE") do
     # The refused record changes left the segment with fixed-count columns as it was.
     @test c_ekssum(hr, 2).nrows == 2 && c_ekrcei(hr, 2, 1, "K") == ([7], false)
     c_ekcls(hr)
-    # An entry size below 1 (non-null numeric SIZE = VARIABLE row) or below 0
-    # (character or null row) is a `SpiceError`. CSPICE stops with BADSUBSCRIPT in
-    # `zzekac04` and `zzekac05` and signals OUTOFRANGE in `zzekac06`, so the kinds are not
-    # compared live.
+    # An entry size below 1 (non-null numeric SIZE = VARIABLE row) or below 0 (character,
+    # null) is a `SpiceError`; CSPICE gives BADSUBSCRIPT or OUTOFRANGE: not compared.
     hv = Almanac.ekopn(joinpath(dir, "sizes.bes"), "OWN")
     sv, rv = Almanac.ekifld(
         hv, "V", 3, ["I", "D", "C"],
@@ -1331,9 +1317,8 @@ group("EK write: a scratch EK (ekops) holds what the file of ekopn holds") do
     measured("ek_write: scratch EK, $words words equal to the files")
 end
 
-# A defect of CSPICE N0067 (`zzekpage`): the unused bytes of the character
-# pages that a file gets after `ekopw` are NUL in CSPICE until an `ekopn` runs in the same
-# process. Almanac writes blanks, as after `ekopn`. Only the file of Almanac is read.
+# CSPICE N0067 defect (`zzekpage`): unused bytes of character pages after `ekopw` are NUL
+# until an `ekopn` runs in the process. Almanac writes blanks, as after `ekopn`.
 group("EK write: the character pages added after ekopw are blank where unused") do
     col = [EKColSpec("S", :CHR; strlen = -1)]
     seg(table, value) = EKSegSpec(table, col, Vector{Any}[Any[Any[value]]], false)

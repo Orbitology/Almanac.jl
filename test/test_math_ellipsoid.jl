@@ -276,10 +276,8 @@ group("15. math: ellipsoids, planes and ellipses", Kernels.FULL_SET_FILES...) do
             pl = rplane()
             versus!(t, :el2cgv, () -> el2cgv(el), () -> CS.el2cgv(flat(el)))
             versus!(t, :pjelpl, () -> pjelpl(el, pl), () -> CS.pjelpl(flat(el), flat(pl)))
-            # The size of the ellipse is part of both results, so the difference is relative
-            # to the larger of the points and the semi-axes; the engines differ by a few
-            # `eps()` in sine, cosine and arc functions. Measured on 600000 pairs: 4.2
-            # `eps()` at most with the size, 24 without it.
+            # The ellipse size is part of both results, so the difference is relative to the
+            # larger of points and semi-axes; engines differ by a few `eps()`.
             sz = vnorm(el.semimajor) + vnorm(el.semiminor)
             versus!(t, :inelpl, () -> (pts(inelpl(el, pl), 1), sz), () -> (pts(CS.inelpl(flat(el), flat(pl)), 1), sz))
             p = rand(rng) < 0.1 ? el.center : 2.0 * r3()
@@ -323,9 +321,8 @@ group("15. math: ellipsoids, planes and ellipses", Kernels.FULL_SET_FILES...) do
         versus!(t, :inelpl, () -> pts(inelpl(el, bad), 1), () -> pts(CS.inelpl(flat(el), flat(bad)), 1))
         versus!(t, :inelpl, () -> pts(inelpl(skew, nvc2pl([1.0, 0, 0], 0.5)), 1), () -> pts(CS.inelpl(flat(skew), [1.0, 0, 0, 0.5]), 1))
         @test throws_kind(() -> inelpl(skew, nvc2pl([1.0, 0, 0], 0.5)), :invalidellipse)
-        # Fixed cases of the sign of a zero component of a plane normal. For an ellipse
-        # that is a segment the sign decides between the angles pi and -pi, and so the
-        # order of the two (nearly equal) points that `inelpl_c` returns.
+        # Fixed cases of the sign of a zero plane normal component: for a segment ellipse it
+        # decides between angles pi and -pi, hence the order of the `inelpl_c` points.
         seg = SpiceEllipse(
             SVector(1.0947977373276123, 1.4981640149990587, 0.30811226308762785),
             SVector(3.824639804443442, -0.3126761132443059, -0.8082684798345424), SVector(0.0, 0.0, 0.0)
@@ -405,9 +402,8 @@ group("15. math: ellipsoids, planes and ellipses", Kernels.FULL_SET_FILES...) do
     end
 
     @apart @testset "differences against CSPICE" begin
-        # The ports follow the operation order of CSPICE, so most results are equal bit
-        # for bit; the others have a sine, a cosine or an arc tangent of the C library
-        # (`incnsg`: the cosine of the cone angle, 2.3e-16 on macOS aarch64).
+        # The ports follow the CSPICE operation order, so most results are bit-equal; the
+        # others use a C library sine, cosine or arc tangent (`incnsg`: 2.3e-16).
         report!(
             t, "ellipsoid"; tol = 0.0,
             tols = Dict(:ednmpt => 4eps(), :inelpl => 8eps(), :edterm => 4eps(), :incnsg => 4eps())

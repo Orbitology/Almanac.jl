@@ -137,8 +137,7 @@ group("16. math: conics") do
         end
         @test isempty(fails)
         # Fixed cases of the bracket search: for this circular orbit the first Kepler value
-        # is on the wrong side by rounding, so the bound is doubled (forward and backward);
-        # a random state reaches these loops about once in a hundred.
+        # is on the wrong side by rounding, so the bound doubles (a random state: 1 in 100).
         sc = SVector(1.0e5, 0.0, 0.0, 0.0, sqrt(1.0e-5), 0.0)
         for dt in (7.0, -7.0)
             versus!(t, :prop2b, () -> prop2b(1.0, sc, dt), () -> CS.prop2b(1.0, sc, dt))
@@ -193,9 +192,8 @@ group("16. math: conics") do
             el = relts()
             u = rand(rng)
             et = el[7] + (u < 0.1 ? 0.0 : u < 0.7 ? 3 * randn(rng) : 1.0e-3 * randn(rng)) * scale_of(el)
-            # Sine and cosine of Julia and of the C library differ in the last place for
-            # some angles; near a parabola the energy is a small difference, so the period
-            # changes by a relative 1e-16 / |1 - ecc|.
+            # Julia and C `sin`, `cos` differ in the last place for some angles; near a
+            # parabola the energy is a small difference: period change 1e-16 / |1 - e|.
             name = abs(el[2] - 1.0) < 1.0e-6 && el[2] != 1.0 ? :conics_nearparabola : :conics
             versus!(t, name, () -> conics(el, et), () -> CS.conics(el, et))
         end
@@ -336,9 +334,8 @@ group("16. math: conics") do
     end
 
     @apart @testset "differences against CSPICE" begin
-        # eqncpv: the sine and the cosine of Julia and of the C library differ in the
-        # last place for some angles, and the Kepler equation multiplies a difference by
-        # up to 1 / (1 - e) = 10; measured 2.4e-16 (state) and 3e-16 (velocity).
+        # eqncpv: Julia and C library `sin`, `cos` differ in the last place for some angles;
+        # the Kepler equation multiplies that by up to 10: 2.4e-16 (state), 3e-16.
         report!(
             t, "conics"; tol = 4eps(), tols = Dict(
                 :prop2b => PROP2B_LIMIT, :conics => 1.0e-10,

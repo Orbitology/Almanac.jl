@@ -1,5 +1,4 @@
-# Group EK 2: loaded EK tables and queries, against CSPICE (compatibility mode, which keeps
-# three CSPICE defects; see `src/ek/query_run.jl`) and a brute-force model of the files.
+# Group EK 2: loaded EK tables and queries against CSPICE (compatibility mode: 3 defects).
 # Test code compiles without optimization while this file runs; the last line restores it.
 
 Base.Experimental.@optlevel 0
@@ -207,9 +206,8 @@ function ekq_literal(rng, ctx, tab::EKQTable, c::Int)
     elseif col.dtype === :DP
         v === nothing && (v = round(500 * randn(rng); digits = 1))
         rand(rng) < 0.15 && isinteger(v) && return v, string(Int(v))
-        # The public search reads the text as the correctly rounded double, which is `v`.
-        # CSPICE and the compatibility mode read it with `nparsd` (see `ekq_number`), which
-        # can be one unit in the last place away, so they can find other rows.
+        # The public search reads the text as the correctly rounded double, `v`; CSPICE and
+        # the compatibility mode use `nparsd` (see `ekq_number`), up to one ulp off.
         return v, string(v)
     elseif col.dtype === :TIME
         if v !== nothing && rand(rng) < 0.6
@@ -944,9 +942,8 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
     end
 
     ek_part("a number of a query: correctly rounded in ekfind, as nparsd in the compatibility mode") do
-        # `nparsd` (zzekscan.c line 900) reads "2.756" as the next double, so in CSPICE a
-        # row with the value 2.756 is not equal to the query number; the compatibility mode
-        # keeps that and the public search does not. Seed 777 has such a row.
+        # `nparsd` (zzekscan.c line 900) reads "2.756" as the next double, so CSPICE misses
+        # a row with 2.756; the compatibility mode keeps that, the public search does not.
         x = ekq_number("2.756")
         @test x === nextfloat(2.756)
         @test Almanac._nparsd("2.756") === x
@@ -1106,9 +1103,8 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         other = copy(EK_LINK_COLS)
         other[2] = EKColSpec("GID", :DP)
         retyped = c_ek_write(joinpath(d2, "retyped.bes"), [ek_random_segment(rng2, "LINKS", other, 5)])
-        # The duplicate column names of a later segment come after the missing
-        # column of segment 1, because `eklef` checks one segment completely before the
-        # next.
+        # The duplicate column names of a later segment come after the missing column of
+        # segment 1, because `eklef` checks one segment completely before the next.
         other = copy(EK_LINK_COLS)
         other[2] = EKColSpec("OTHER", :INT)
         dup = [EKColSpec("A", :INT), EKColSpec("A", :INT)]
@@ -1130,9 +1126,8 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
     end
 
     ek_part("ORDER BY and a join on a fixed-count string column of 40 characters") do
-        # A defect of CSPICE N0067 (`zzekjsrt`): on a fixed-count (class 9)
-        # string column longer than 32 characters, a join fails in `ekfind` and an
-        # ORDER BY in the first fetch, with STRINGTRUNCATED. Almanac returns the rows.
+        # CSPICE N0067 defect (`zzekjsrt`): a join on a fixed-count (class 9) string column
+        # over 32 characters fails in `ekfind`, ORDER BY in the first fetch. Almanac works.
         cols = [EKColSpec("ID", :INT; fixed = true), EKColSpec("S", :CHR; strlen = 40, fixed = true)]
         strs = ["Z" * "a"^38 * "1", "B" * "b"^38 * "2", "M" * "c"^38 * "3", "A" * "d"^38 * "4"]
         rows = Vector{Any}[Any[Any[i], Any[s]] for (i, s) in enumerate(strs)]

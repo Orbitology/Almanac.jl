@@ -1,7 +1,5 @@
-# CSPICE oracle of the geometry-finder groups, called from the main task only. It calls
-# the `_c` routines directly: the SPICE.jl wrappers give only the long error message and
-# pass the scalar function to the callbacks of `gfuds` and `gfudb`. A CSPICE error becomes
-# a `GFO.CError`.
+# CSPICE oracle of the geometry-finder groups (main task only), calling the `_c` routines.
+# SPICE.jl gives only the long error message; an error becomes a `GFO.CError`.
 
 module GFO
 

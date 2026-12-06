@@ -1,7 +1,5 @@
-# The test suite in several processes:
+# The test suite in several processes, balanced by the times of the last run.
 #     julia --startup-file=no --threads=8 test/parallel.jl [groups...]
-# ALMANAC_TEST_JOBS processes (default: a quarter of the threads, 8 at most), balanced by
-# the group times of the last run in `test/.group_seconds`.
 
 const TESTDIR = @__DIR__
 include(joinpath(TESTDIR, "kernels.jl"))

@@ -506,9 +506,8 @@ struct StateTol
     max_vel_kms::Float64
 end
 
-# Where the vector norm is so small that `max_pos_km` is above its rounding, the bound is
-# `ULP_ALLOWANCE` units in the last place of the norm (one ulp of a Neptune or Pluto
-# coordinate is 9.5e-7 km).
+# Where the norm is so small that `max_pos_km` is above its rounding, the bound is
+# `ULP_ALLOWANCE` ulps of the norm (one ulp of a Neptune or Pluto coordinate: 9.5e-7 km).
 const ULP_ALLOWANCE = 4
 
 # Chebyshev sums use the CSPICE operations, so the states equal CSPICE to the last bit; the

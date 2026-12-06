@@ -1,6 +1,4 @@
-# Time to first result in a new Julia process, the median of three runs after one that is
-# not counted: load of Almanac, first `furnsh` + `spkezr`, first `spkder` of order 2, load
-# of ForwardDiff, first call with a `Dual` epoch, and the same for SPICE.jl.
+# Time to first result in a new Julia process (median of three runs), Almanac and SPICE.jl.
 #     julia --startup-file=no --project=benchmark benchmark/latency.jl
 
 include("common.jl")

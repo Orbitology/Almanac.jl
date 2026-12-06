@@ -1,7 +1,5 @@
-# Group: empty string arguments. Each C function of CSPICE N0067 checks its strings first
-# (macro CHKFSTR) and signals SPICE(EMPTYSTRING). Each entry of `EMPTYSTRING_CALLS` empties
-# each checked string in turn and gives "X" to the others; the other arguments are invalid
-# where they can be, so that a check made before the strings would give another kind.
+# Group: empty string arguments. Each CSPICE N0067 C function checks its strings first
+# (CHKFSTR). `EMPTYSTRING_CALLS` empties each checked string in turn; others are invalid.
 
 FULL || @eval Base.Experimental.@optlevel 0
 
@@ -252,9 +250,8 @@ group("empty string arguments") do
             )
             @test alm_kind(f) === :invalidcount
         end
-        # `timdef_c` compares the action with `eqstr_c`, which ignores
-        # every blank; a blank shape is a shape that is not recognized, not an empty
-        # string; an empty unit in a kernel is a unit that is not recognized.
+        # `timdef_c` compares the action with `eqstr_c`, which ignores blanks, so a blank
+        # shape is not recognized, not empty; an empty unit in a kernel is not recognized.
         @testset "blank and kernel strings are not empty arguments" begin
             ctx = SpiceContext()
             @test alm_kind(() -> timdef(ctx, "S ET", "CALENDAR", "")) === :emptystring

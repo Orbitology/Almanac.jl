@@ -1,6 +1,5 @@
 # Group: quality gates: zero allocation and inferred return types of the integer-ID forms on
-# an explicit context, after a warm-up call. Each measurement is inside a function, so that
-# arguments are not untyped globals (a call on those allocates).
+# an explicit context. Each measurement is in a function, so arguments are typed.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).

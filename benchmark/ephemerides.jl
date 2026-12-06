@@ -1,8 +1,5 @@
-# Benchmark of Almanac, Ephemerides.jl and CSPICE (SPICE.jl), one link per case. A case
-# where Ephemerides.jl throws or differs from CSPICE by more than `EPH_RTOL` is timed
-# without it. Run with one thread: Ephemerides.jl 1.2.1 indexes its caches by thread ID.
-#     julia --project=benchmark -e 'using Pkg; Pkg.add("Ephemerides")'
-#     julia --startup-file=no --project=benchmark benchmark/ephemerides.jl
+# Almanac, Ephemerides.jl, CSPICE; a case where Ephemerides.jl fails is timed without it.
+#     julia --startup-file=no --project=benchmark benchmark/ephemerides.jl   (one thread)
 
 include("common.jl")
 if Base.find_package("Ephemerides") === nothing

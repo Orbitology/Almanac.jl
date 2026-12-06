@@ -1,7 +1,5 @@
-# Group 10: orientation kernels (CK types 1 to 6) and CK frames (class 3) against CSPICE.
-# Errors are absolute for matrices and relative to `CK_RATE` for rates. CSPICE keeps state
-# between CK queries that changes its answers, so `oracle_ck_reset` clears it before each
-# oracle query.
+# Group 10: CK types 1-6 and CK frames (class 3) against CSPICE; rates relative to
+# `CK_RATE`. CSPICE keeps state between CK queries; `oracle_ck_reset` clears it.
 
 # The default run compiles the test code at `@optlevel 0` (until the end of the file),
 # because compilation is most of its run time.
@@ -354,9 +352,8 @@ group(
             end
             @test ok
         end
-        # Saved interval of `ckr05_` (see `oracle_ck_reset`): two requests in the gaps
-        # before two successive intervals. CSPICE finds no pointing for the second one
-        # unless reset; Almanac does.
+        # Saved interval of `ckr05_` (see `oracle_ck_reset`): two requests in gaps before
+        # two intervals; CSPICE finds no pointing for the second unless reset, Almanac does.
         tk = CKFix.ticks_tdb()
         ia, ib = CKFix.START_INDEX[end - 1], CKFix.START_INDEX[end]
         ta = tk[ia] - 0.25 * (tk[ia] - tk[ia - 1])
@@ -507,10 +504,8 @@ group(
     end
 
     @apart @testset "chains meet at the reference frame of the CK segment" begin
-        # zzrefch0_ and zzfrmch0_ follow the chain of the first frame through the frame of
-        # its CK segment, so the result is the C-matrix alone, without a round trip through
-        # J2000. At the time tags the interpolation angle is zero, so the results are equal
-        # to the last bit.
+        # `zzrefch0_` and `zzfrmch0_` follow the chain through the CK segment frame, so the
+        # result is the C-matrix alone; the interpolation angle at time tags is zero.
         tags = CKFix.ticks_tdb()
         same = true
         for i in 1:13:length(tags)
@@ -795,10 +790,8 @@ group(
 
     @apart @testset "CSPICE answers that depend on the call history" begin
         tk = CKFix.ticks_tdb()
-        # 1. `ckr06` keeps the mini-segment of the last call: after a request in a gap moves
-        #    to the next mini-segment it rounds that clock rate to 0 and keeps it, so the
-        #    next request there has wrong derivatives. Almanac has no state and gives the
-        #    answer of a fresh CSPICE.
+        # 1. `ckr06` keeps the mini-segment of the last call: after a gap request it keeps a
+        # clock rate rounded to 0, so the next request has wrong derivatives.
         t = tk[192] + 0.4 * (tk[193] - tk[192])
         oracle_ck_reset(-77006)
         fresh = SPICE.ckgpav(-77006, t, 300.0, "J2000")
@@ -814,8 +807,7 @@ group(
             )
         )
         # 2. `ckbsr` keeps the segment of the last search: after a search that needs angular
-        #    velocity, one that does not takes that segment though a higher-priority one
-        #    covers the request.
+        # velocity, one that does not takes it though a higher-priority segment covers.
         t = tk[125] + 100.0
         oracle_ck_reset(-77003)
         fresh = SPICE.ckgp(-77003, t, 0.0, "J2000")
@@ -1010,9 +1002,8 @@ group(
         @test throws_kind(() -> ckgr01(h1, d1, n1 + 1), :cknonexistrec)
         dafcls(h1)
         @test throws_kind(() -> ckgr01(h1, d1, 1), :dafnosuchhandle)
-        # Segments that the writers do not make, copied with one word changed: meta data of
-        # 14, 15 and 16 items (type 4), a subtype 7 (types 5 and 6), and a type 4 segment of
-        # fixed-size packets that `ckgr04` reads as `sgfpkt` does.
+        # Segments the writers do not make, with one word changed: 14, 15, 16 meta data
+        # items (type 4), subtype 7 (types 5, 6), fixed-size packets of type 4.
         words(t) = (ic = dafus(d[t], 2, 6)[2]; dafgda(h, ic[5], ic[6]))
         w4, w5, w6 = words(4), words(5), words(6)
         nint6 = Int(w6[end])
@@ -1092,9 +1083,8 @@ group(
         @test Almanac._lstcld([1.0, 1.0, 2.0], 0, 3, 0.5) == 2
     end
 
-    # Regression: a type 1 segment whose record count is not a number is refused; the count
-    # is cut as the cast `(integer)` of `ckr01_`. CSPICE is not called: it would read
-    # outside the segment.
+    # Regression: a type 1 segment with a non-numeric record count is refused (as `ckr01_`).
+    # CSPICE is not called: it would read outside the segment.
     @apart @testset "a type 1 segment with a record count that is not a number" begin
         p = joinpath(mktempdir(), "ck01_nan_count.bc")
         hw = ckopn(p, "NAN")
@@ -1107,10 +1097,8 @@ group(
         @test throws_kind(() -> ckgp(nanctx, -77001, 5.0, 0.0, 1), :baddaf)
     end
 
-    # Regression: damaged type 4, 5 and 6 segments throw instead of reading outside the
-    # segment (a type 4 reference base far after the segment, a type 5 segment of 2
-    # words, a type 6 mini-segment whose packet count is not a 32-bit integer). CSPICE is
-    # not called: it would read outside the segment.
+    # Regression: damaged type 4, 5, 6 segments throw instead of reading outside the
+    # segment. CSPICE is not called: it would read outside the segment.
     @apart @testset "damaged type 4, 5 and 6 segments" begin
         p = joinpath(mktempdir(), "ck_damaged.bc")
         hw = ckopn(p, "DAMAGED")
@@ -1179,9 +1167,8 @@ group(
         end
     end
 
-    # Regression: type 5 interval starts out of order can give a window of epochs that ends
-    # before it starts; `ckr05_` then asks `dafgda_` for an empty range and signals
-    # DAFBEGGTEND. The Hermite and Lagrange subtypes take separate paths.
+    # Regression: type 5 interval starts out of order gave a window ending before its start
+    # (DAFBEGGTEND). The Hermite and Lagrange subtypes take separate paths.
     @apart @testset "a type 5 segment with interval starts out of order" begin
         dir = mktempdir()
         for subtyp in (0, 1)
@@ -1210,10 +1197,8 @@ group(
         end
     end
 
-    # Regression: a type 5 quaternion of subtype 3 that interpolates to zero gives the
-    # identity: `cke05_` normalizes it with `vhatg_`, which gives the zero quaternion, and
-    # `q2m_` gives the identity. The scalar parts lie on 4(t - 1.5)^2, so the interpolation
-    # is zero at tick 1.5.
+    # Regression: a type 5 subtype 3 quaternion that interpolates to zero gives the
+    # identity; the scalar parts lie on 4(t - 1.5)^2, zero at tick 1.5.
     @apart @testset "a type 5 quaternion that interpolates to zero" begin
         p = joinpath(mktempdir(), "ck05_zero_quaternion.bc")
         hw = ckopn(p, "ZERO")
@@ -1284,9 +1269,8 @@ group(
     end
 
     @apart @testset "many segments of one instrument: the later one with a pointing" begin
-        # 40 type 3 segments of one instrument with constant rotations over random ranges,
-        # the even ones with a gap. The reference is the priority rule of the CK Required
-        # Reading.
+        # 40 type 3 segments of one instrument, constant rotations over random ranges, even
+        # ones with a gap; the reference is the priority rule of the CK Required Reading.
         lrng = Random.Xoshiro(SEED)
         own = SpiceContext()
         path = joinpath(mktempdir(), "many.bc")

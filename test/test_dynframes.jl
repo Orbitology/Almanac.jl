@@ -1,7 +1,5 @@
-# Group 17: dynamic (class 5) and switch (class 6) frames against CSPICE. CSPICE
-# differentiates by a central difference over about 1 s, so thresholds are per frame, about
-# 10x the measured noise. Test code compiles at `@optlevel 0` (until the end of the file);
-# compilation dominates.
+# Group 17: dynamic (class 5) and switch (class 6) frames against CSPICE, which
+# differentiates by a central difference over 1 s: thresholds per frame (10x noise).
 
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
@@ -84,10 +82,8 @@ const DF_TOL = Dict(
     "DT_SWITCH_TIME" => (5.0e-14, 5.0e-9, 5.0e-14, 5.0e-10),
     "DT_SWITCH_NEST" => (5.0e-14, 5.0e-9, 5.0e-14, 5.0e-10),
     "DT_PRODUCT" => (5.0e-14, 5.0e-9, 5.0e-14, 5.0e-10),
-    # A velocity given in a dynamic frame: CSPICE differentiates a quantity that already
-    # holds a numerical derivative. The residual of a cubic fit of the `pxform` elements
-    # over 20 s is 1.1e-11 in both engines (7e-16 for `DT_GSE`), and they differ by up to
-    # 8e-12.
+    # A velocity in a dynamic frame: CSPICE differentiates a quantity that already holds a
+    # numerical derivative. A cubic fit of `pxform` over 20 s leaves 1.1e-11.
     "DT_TWOVEC_IN_DYN" => (5.0e-10, 5.0e-4, 5.0e-10, 5.0e-4),
 )
 
@@ -226,9 +222,8 @@ group(
             check!(fails, ForwardDiff.value.(j) == r, "frame_jet order 0", name, et)
         end
         @test isempty(fails)
-        # Regressions in DT_GSE_INERTIAL, whose sxform rate is 8 percent off the derivative:
-        # a Dual epoch took the exact rate as the value of spkezr, and order 1 of spkder
-        # took the sxform rate.
+        # Regressions in DT_GSE_INERTIAL (sxform rate 8 percent off): a Dual epoch took the
+        # exact rate as the spkezr value, and order 1 of spkder took the sxform rate.
         et = 1.2345e8
         s = spkezr(ctx, "MOON", et, "DT_GSE_INERTIAL", "NONE", "EARTH")[1]
         @test ForwardDiff.value.(spkezr(ctx, "MOON", ForwardDiff.Dual(et, 1.0), "DT_GSE_INERTIAL", "NONE", "EARTH")[1]) == s
@@ -238,9 +233,8 @@ group(
         @test isapprox(v, fd; rtol = 1.0e-9)
     end
 
-    # With the arithmetic of `zzdynfrm_` (`vhat_`, `dvhat_`, `ducrss_`),
-    # `frmchg_` (`zzmsxf_`) and `spkgeo_` (`mxvg_`) the results equal CSPICE to the last bit
-    # for these frames, whose vectors need no sine or cosine. Own random stream.
+    # With the arithmetic of `zzdynfrm_`, `frmchg_` (`zzmsxf_`), `spkgeo_` (`mxvg_`) the
+    # results equal CSPICE bitwise for these frames (no sine or cosine). Own stream.
     @apart @testset "two-vector frames and spkezr to the last bit" begin
         r2 = MersenneTwister(SEED + 1701)
         fails = Failures()
@@ -255,9 +249,8 @@ group(
         @test isempty(fails)
     end
 
-    # An of-date frame and an inertial-state frame on a PCK base: `zzdynfrm_` goes to the
-    # base and back, so the Earth rotation rate cancels down to the precession rate (8e-12
-    # rad/s) or zero, and the difference is relative to that rate. Own random stream.
+    # An of-date and an inertial-state frame on a PCK base: `zzdynfrm_` goes to the base and
+    # back, so the Earth rotation rate cancels to the precession rate (8e-12 rad/s) or 0.
     @apart @testset "of-date and inertial-state frames on a PCK base frame" begin
         r4 = MersenneTwister(SEED + 1703)
         rate = 7.292115e-5
@@ -276,10 +269,8 @@ group(
         @test ds <= 5.0e-15
     end
 
-    # The rates of the of-date frames come from the analytic rates of `zzeprc76_`,
-    # `zzenut80_` and `zzmobliq_` through `eul2xf_`, as in `zzdynfrm_`. `zzmobliq_` is
-    # compared to the last bit; the others use `sin` and `cos`, whose last bit differs
-    # between Julia and the C library. Own random stream.
+    # The of-date rates come from the analytic rates of `zzeprc76_`, `zzenut80_`,
+    # `zzmobliq_` through `eul2xf_`; only `zzmobliq_` is bit-exact (others: `sin`, `cos`).
     @apart @testset "of-date rates as zzeprc76_, zzenut80_, zzmobliq_" begin
         r3 = MersenneTwister(SEED + 1702)
         n = 200
@@ -330,8 +321,7 @@ group(
             a, b = rand(rng, names), rand(rng, names)
             et = (2 * rand(rng) - 1) * 2.9e8
             # `DT_TWOVEC_IN_DYN` has rounding noise of about 1e-11 in both engines (see
-            # `DF_TOL`) on one side of about 8 percent of the pairs; these pairs are a
-            # sample with the limit of that frame.
+            # `DF_TOL`) on about 8 percent of the pairs: a sample with that limit.
             noisy = (a == "DT_TWOVEC_IN_DYN") != (b == "DT_TWOVEC_IN_DYN")
             push!(noisy ? dxl : dx, maximum(abs.(pxform(ctx, a, b, et) .- SPICE.pxform(a, b, et))))
         end
@@ -386,8 +376,7 @@ group(
                     check!(fails, !iszero(dR), "inertial: nonzero derivative", name, et)
                 else
                     # Floor 1e-12 rad/s: the rate of a true-of-date frame passes near zero,
-                    # where the difference of `sxform` and `pxder` (at most 2.6e-17 rad/s,
-                    # terms that the rates of `zzwahr_` omit) does not.
+                    # where the `sxform`-`pxder` difference (at most 2.6e-17) does not.
                     es = max(es, df_rel(sx, dR, 1.0e-12))
                 end
             end
@@ -571,8 +560,7 @@ group(
 
     @apart @testset "angle units, a switch frame with frame IDs and time strings, type and size of an item" begin
         # Forms of a definition that the kernel of `DynFix` does not use: each angle unit
-        # has its own factor in the code, and the bases of a switch frame can be frame IDs
-        # and its bounds time strings.
+        # has its own factor; switch frame bases can be frame IDs, bounds time strings.
         units = (
             ("ARCMINUTES", 600.0), ("ARCSECONDS", 36000.0), ("HOURANGLE", 1.5),
             ("MINUTEANGLE", 90.0), ("SECONDANGLE", 5400.0),
@@ -694,8 +682,7 @@ group(
         t0 = sct2e(c, CKFix.SC_TDB, tk[1]) - 300.0
         t1 = sct2e(c, CKFix.SC_TDB, tk[end]) + 300.0
         # CSPICE keeps the segment of the last CK search of an instrument (see
-        # `test_ck.jl`); a search far outside the coverage clears it before each oracle
-        # query.
+        # `test_ck.jl`); a search far outside the coverage clears it before each query.
         reset() = foreach(
             i -> (@assert SPICE.ckgp(i, 1.0e11, 0.0, "J2000") === nothing),
             (-77001, -77002, -77003, -77013)

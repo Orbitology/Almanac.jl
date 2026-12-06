@@ -1,7 +1,5 @@
-# Group: static proof that the numeric kernels do not allocate (AllocCheck). AllocCheck
-# examines the compiled code, so zero covers every path that does not throw. The calls that
-# take names allocate on some paths; the groups `states`, `rotations` and `dynframes`
-# measure them.
+# Group: static proof (AllocCheck) that numeric kernels never allocate on a non-throwing
+# path. Calls with names allocate on some paths; `states`, `rotations`, `dynframes` measure.
 
 import AllocCheck
 

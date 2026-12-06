@@ -1,6 +1,4 @@
-# Line coverage of `src/` and `ext/` from the `.cov` files of a run with code coverage.
-#
-#     julia --startup-file=no --threads=8 --code-coverage=@src --project=test test/runtests.jl [groups]
+# Line coverage of `src/` and `ext/` from the `.cov` files of a `--code-coverage=@src` run.
 #     julia --startup-file=no test/coverage_summary.jl [--keep] [output file]
 
 "Counts of one `.cov` file: `nothing` for a line that is not code, else the number of executions."

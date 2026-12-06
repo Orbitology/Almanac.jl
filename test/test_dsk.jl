@@ -1,7 +1,5 @@
-# Group 12: DSK type 2 (triangular plates), against CSPICE. The group generates plate
-# models, writes them with the CSPICE and Almanac writers, and compares the files, every
-# access call, the intercept routines on single and several segments, and every input check.
-# CSPICE is called from the main task only.
+# Group 12: DSK type 2 (triangular plates) against CSPICE: plate models from both writers,
+# access calls, intercept routines, input checks. CSPICE is called from the main task only.
 
 # The default run compiles the test code at `@optlevel 0` (until the end of the file),
 # because compilation is most of its run time.
@@ -168,8 +166,7 @@ function compare_xsi(ctx, ks, target, srf, et, fixref, v, d)
     inframe = seg.dskdsc.frmcde == fixfid
     if same && plid != cp
         # CSPICE returns the plate of the last searched segment with an intercept, not
-        # always the closest one; Almanac must match the plate of `dskx02` in the segment
-        # that both engines return.
+        # always the closest; Almanac matches the `dskx02` plate in the segment both return.
         sv, sd = v, d
         body = Int32(seg.dskdsc.center)
         segs = ks.dsk[body]
@@ -372,8 +369,7 @@ function dsk_part_3(env)
     @test maxerr == 0.0
     @test nhit > nsample(250, 8_000)
     # Regression: `xdda` signals ARRAYTOOSMALL from 50000 voxels even for a ray that meets a
-    # plate, and Almanac does the same. A plate 60000 km long makes a grid of about 60006 x
-    # 6 x 6 voxels.
+    # plate, and Almanac does too. A plate 60000 km long makes about 60006 x 6 x 6 voxels.
     lv = [
         V3(0.0, 0.5, 0.5), V3(60000.0, 0.5, 0.5), V3(0.0, 0.501, 0.5),
         V3(1.0, 0.5, 0.5), V3(1.0, 0.5, 0.501), V3(1.0, 0.501, 0.5),
@@ -518,10 +514,8 @@ function dsk_part_4(env)
         @test nfound == 0
         @test nplate == 0
         @test maxerr == 0.0          # the segment that wins has the frame of the ray
-        # The ray is rotated into the segment frame, so the rays differ by rounding: the
-        # intercepts agree to `tol` across the ray, and along it the difference grows with
-        # the reciprocal of the angle to the plate (measured 9e-15 km across, 8e-12 km
-        # along, on 65,000 rays).
+        # The ray is rotated into the segment frame, so rays differ by rounding: intercepts
+        # agree to `tol` across the ray, along it by 1 / angle (9e-15, 8e-12 km).
         @test maxacr <= tol / 100
         @test maxrot <= 100 * tol
         return @test nhit > n ÷ 50          # CSPICE finds no intercept from a vertex below the inner radius bound
@@ -1001,9 +995,7 @@ function dsk_part_10(env)
     kclear(c2)
     @test ktotal(c2, "DSK") == 0
     # Regression: segments with equal entry distances are searched in the order of
-    # `zzdskbux`, which uses `orderd`, a Shell sort that is not stable. Four boxes hold the
-    # same square at x = 5 and the ray enters them at (b, a, a, c), ordered 3, 2, 1, 4; the
-    # first segment searched wins: surface 13.
+    # `zzdskbux` (`orderd`, not stable). Four boxes, one square: entry order 3, 2, 1, 4.
     sq = [V3(5.0, -0.5, -0.5), V3(5.0, 0.5, -0.5), V3(5.0, 0.5, 0.5), V3(5.0, -0.5, 0.5)]
     sqp = [P3(1, 2, 3), P3(1, 3, 4)]
     box(srf, xmax) = DskSpec(
@@ -1049,9 +1041,8 @@ function dsk_part_11(env)
         nk = alm_kind(() -> dskxsi(ctx, pri, target, srf, 0.0, fixref, vtx, d))
         @test (target, fixref, nk) == (target, fixref, c_xsi_kind(target, srf, fixref, vtx, d; pri))
     end
-    # dskxsi_ and dskxv_ keep the frame ID of a call that fails the frame centre check, and
-    # the next call with the same target uses it (here IAU_EARTH, whose constants this
-    # kernel lacks). Almanac keeps no state (docs/porting/cspice_defects.md).
+    # `dskxsi_`, `dskxv_` keep the frame ID of a call that fails the frame centre check; the
+    # next call with that target uses it (IAU_EARTH, no constants here). Almanac: no state.
     try
         _, cx0 = c_dskxsi("MARS", (), 0.0, "IAU_MARS", v, -v)
         vx0 = c_dskxv("MARS", (), 0.0, "IAU_MARS", [v], [-v])[1][1]
@@ -1106,9 +1097,8 @@ function dsk_part_11(env)
         )
         @test (item, start, alm_kind(() -> dski02(h, d, item, start, room))) == (item, start, c_i02_kind(item, start, room))
     end
-    # Item 1 (the number of vertices) has one element. For a start index above 1 CSPICE
-    # gives INDEXOUTOFRANGE, DASNOSUCHADDRESS or no error, depending on earlier calls;
-    # Almanac always gives the first, and CSPICE is not asked.
+    # Item 1 (number of vertices) has one element. For a start index above 1 CSPICE gives
+    # INDEXOUTOFRANGE, DASNOSUCHADDRESS or no error, by earlier calls; Almanac the first.
     @test alm_kind(() -> dski02(h, d, 1, 2, 1)) === :indexoutofrange
     # Regression: a start of another integer type than Int gave a raw MethodError.
     @test dski02(h, d, 9, UInt(2), 3) == dski02(h, d, 9, 2, 3)
@@ -1664,9 +1654,8 @@ function dsk_part_17()
         @test Almanac._dsk_inpdt0(p, lon, bpd, 3.0, 0.1, 0) == want == c_inpdt0(p, lon, bpd, 3.0, 0.1)
     end
 
-    # From below the element (latitude 0.17 < 0.3), the ray crosses the cone of the upper
-    # latitude 0.5 twice inside the element, and enters the sphere of the upper radius below
-    # it.
+    # From below the element (latitude 0.17 < 0.3), the ray crosses the cone of upper
+    # latitude 0.5 twice inside the element and enters the sphere of the upper radius.
     function c_rytlat(v, d, b, margin)
         n = Ref{Cint}(0)
         x = zeros(3)
@@ -1884,10 +1873,8 @@ group("12. DSK type 2 against CSPICE") do
         dasudi(h, d.ibase + 7, d.ibase + 7, Int32[2^22])
         dascls(h)
         @test throws_kind(() -> furnsh(SpiceContext(), p), :invalidformat)
-        # Regressions, descriptor doubles of a latitudinal segment: an infinite or huge
-        # longitude bound gave a DomainError of sincos in furnsh (CSPICE loads the file),
-        # and a NaN maximum radius an AssertionError in the DSK shape of subpnt.
-        # One file each: Windows cannot replace a file that a context maps.
+        # Regressions, latitudinal descriptor doubles: an infinite or huge longitude bound
+        # gave a DomainError in `furnsh`; a NaN maximum radius an AssertionError.
         for (k, x) in ((17, -Inf), (18, 1.0e308), (22, NaN))
             pk = joinpath(dir, "damaged_$k.bds")
             cp(files[:a][1], pk; force = true)

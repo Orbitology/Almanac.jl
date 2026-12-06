@@ -1,6 +1,5 @@
-# Group EK 1: read access to an EK file through an owned handle, against CSPICE. Files from
-# the CSPICE writers with a seeded random model (every column class and data type, nulls,
-# entries over several pages) are read with both engines and compared.
+# Group EK 1: read access to an EK file through an owned handle, against CSPICE.
+# CSPICE-written files with a seeded random model (all column classes, nulls, pages).
 
 # The code of the EK groups mostly runs once, so the test module is compiled without
 # optimization while this file runs; the last line restores the level.
@@ -70,8 +69,7 @@ group("EK files: segments, summaries and column entries through a handle") do
         @test alm_kind(() -> ekssum(hn, 0)) == c_kind(() -> c_ekssum(hc, 0)) == :indexoutofrange
         @test alm_kind(() -> ekssum(hn, 99)) == c_kind(() -> c_ekssum(hc, 99))
         # No oracle call for a missing segment: `ekrcei_c` reads the segment tree before it
-        # checks the segment number, and the search through undefined pages took up to 10
-        # minutes.
+        # checks the segment number, and the search through undefined pages took 10 minutes.
         @test alm_kind(() -> ekrcei(hn, 9, 1, "ID")) == :invalidindex
         @test alm_kind(() -> ekrcei(hn, 1, 1, "NAME")) == c_kind(() -> c_ekrcei(hc, 1, 1, "NAME")) == :wrongdatatype
         @test alm_kind(() -> ekrced(hn, 1, 1, "ID")) == c_kind(() -> c_ekrced(hc, 1, 1, "ID")) == :wrongdatatype

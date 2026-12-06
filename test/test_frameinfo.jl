@@ -1,7 +1,5 @@
-# Group 19: frame information, frame lists, body constants, body-fixed rotations, binary PCK
-# coverage, local solar time and L_s against CSPICE. `frinfo`, `cidfrm`, `cnmfrm` and
-# `ccifrm` return `nothing` where CSPICE returns `found = false`; `tkfram` throws where
-# `tkfram_c` signals an error (`tkfram_` is called through `ccall`).
+# Group 19: frame information, lists, body constants, body-fixed rotations, PCK coverage,
+# local solar time. `frinfo`, `cidfrm`, `cnmfrm`, `ccifrm` return `nothing` if not found.
 
 # The default run compiles the test code at `@optlevel 0` (until the end of the file),
 # because compilation is most of its run time.
@@ -291,8 +289,7 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
     end
 
     # Regression (CSPICE defect): `ccifrm_` finds the name variable by replacing the first
-    # `_CLASS` of the key, so for frame A_CLASS_B it reads FRAME_A_NAME_B_CLASS and signals
-    # INVALIDFRAMEDEF. Almanac replaces the trailing `_CLASS`.
+    # `_CLASS` of the key, so A_CLASS_B reads FRAME_A_NAME_B_CLASS; Almanac the last.
     @apart @testset "ccifrm: a frame name that contains _CLASS" begin
         lines = [
             "FRAME_A_CLASS_B = -1500001", "FRAME_-1500001_NAME = 'A_CLASS_B'",
@@ -353,10 +350,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         end
     end
 
-    # Regression: frames of the pool as a new CSPICE process reads them. `namfrm` reads
-    # `FRAME_<NAME>` only (CSPICE learns the names of `FRAME_<id>_NAME` from `frinfo`, so
-    # the names are looked up before any call on these IDs), and a definition that
-    # `frinfo` refuses keeps its name and throws the error of `frinfo` when it is used.
+    # Regression: frames of the pool as a new CSPICE process reads them: `namfrm` reads
+    # `FRAME_<NAME>` only; a definition that `frinfo` refuses keeps its name and error.
     @apart @testset "frames of the pool: names, incomplete definitions, tkfram" begin
         tk(id) = [
             "TKFRAME_$(id)_SPEC = 'MATRIX'", "TKFRAME_$(id)_RELATIVE = 'J2000'",
@@ -430,9 +425,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         end
     end
 
-    # Regression: a frame of class 0 is a complete definition that the chains refuse, and
-    # `ccifrm` returns the frame that its pool search finds: the ID of `FRAME_<name>`,
-    # with the center of that ID, and the first of several names.
+    # Regression: a class 0 frame is a complete definition that chains refuse; `ccifrm`
+    # returns the frame its pool search finds: ID of `FRAME_<name>`, its center, first name.
     @apart @testset "ccifrm and frinfo: class 0, the ID of FRAME_<name>, two names" begin
         lines = [
             "FRAME_F0 = 1400001", "FRAME_1400001_NAME = 'F0'", "FRAME_1400001_CLASS = 0",
@@ -464,9 +458,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         end
     end
 
-    # Regression: `sxform` follows the chains only to their first common frame, so a frame
-    # that cannot be evaluated past it (class 0, no center, a TK frame without data) is not
-    # an error. The PCK makes `sxform` take the path of the state transformation.
+    # Regression: `sxform` follows chains only to their first common frame, so a frame that
+    # cannot be evaluated past it (class 0, no center, TK frame without data) is no error.
     @apart @testset "sxform: a frame past the common frame is not evaluated" begin
         oracle_sxform(a, b) = begin
             m = zeros(36)
@@ -590,8 +583,7 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
     end
 
     # CSPICE defect: for cubic angles (`BODY<sys>_MAX_PHASE_DEGREE = 3`), `tisbod_` divides
-    # the rate of the cubic term by the square of the seconds per century, so its derivative
-    # misses that term.
+    # the cubic term rate by the squared seconds per century: its derivative misses it.
     @apart @testset "tisbod: the derivative block of cubic nutation angles" begin
         # The Moon of pck00011.tpc as body 1301 (its own system), with the 13 angles made
         # cubic: no quadratic term, 100 degrees per century cubed.
@@ -621,10 +613,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         ]
         c2 = SpiceContext()
         foreach(kv -> pdpool(c2, kv[1], kv[2]), pool)
-        # Five-point central difference of tipbod. The prime meridian angle is about 2700
-        # rad here, so each matrix element carries a rounding of about 6e-13 and the
-        # difference with h = 1000 s about 1e-15; the truncation error is below 1e-17
-        # (measured: Almanac 6.8e-17, CSPICE 3.7e-12).
+        # Five-point central difference of tipbod: the prime meridian angle is about 2700
+        # rad, so elements carry 6e-13 rounding, the difference 1e-15; truncation 1e-17.
         et, h = 1.0e9, 1000.0
         r(t) = tipbod(c2, "J2000", 1301, t)
         fd = (8 * (r(et + h) - r(et - h)) - (r(et + 2h) - r(et - 2h))) / (12h)
@@ -638,8 +628,7 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
     end
 
     # Regression: two forms of the epoch or frame variable, and the phase angle degree, give
-    # COMPETINGEPOCHSPEC, COMPETINGFRAMESPEC and DEGREEOUTOFRANGE, as `tisbod_` signals
-    # them.
+    # COMPETINGEPOCHSPEC, COMPETINGFRAMESPEC and DEGREEOUTOFRANGE, as `tisbod_` signals.
     @apart @testset "tisbod: competing specifications and the phase degree, as CSPICE" begin
         base = [
             "BODY1399_POLE_RA" => [10.0, 0.1, 0.0], "BODY1399_POLE_DEC" => [80.0, 0.0, 0.0],
@@ -782,8 +771,7 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
         # Regression: a BigFloat epoch is accepted.
         @test et2lst(ctx, big(1.0e8), 399, 0.3, "PLANETOCENTRIC") == et2lst(ctx, 1.0e8, 399, 0.3, "PLANETOCENTRIC")
         # `BODY<id>_PGR_POSITIVE_LON` sets the sense of a planetographic longitude.
-        # Regression: `pgrrec_` compares the first four characters in upper case
-        # (`ljucrs_`), so "EASTERN" is east.
+        # Regression: `pgrrec_` compares four upper-case characters (`ljucrs_`): "EASTERN".
         try
             for sense in ("EAST", "WEST", "EASTERN", " w Est x")
                 SPICE.pcpool("BODY299_PGR_POSITIVE_LON", [sense])
@@ -860,11 +848,8 @@ group("19. frame information, body constants, local solar time", Kernels.FULL_SE
             @test throws_kind(() -> kplfrm(ctx, cls), :badframeclass)
             @test_throws SPICE.SpiceError SPICE.kplfrm(cls, 10)
         end
-        # The rules of `kplfrm_` on a pool of its own: CSPICE reads the variables, not the
-        # frame definitions. KP_B (no FRAME_KP_B) and KP_C (no class) are left out;
-        # FRAME_KP_D rounds to the ID of OTHER, whose name does not match and which is
-        # listed; KP_E has a lower-case name variable, which the template matches and the
-        # lookup of the ID does not.
+        # `kplfrm_` rules on a pool of its own (CSPICE reads variables, not frame
+        # definitions): KP_B (no FRAME_KP_B), KP_C (no class) out; FRAME_KP_D is OTHER.
         lines = [
             "FRAME_KP_A = 1700001", "FRAME_1700001_NAME = 'KP_A'", "FRAME_KP_A_CLASS = 3",
             "FRAME_1700002_NAME = 'KP_B'", "FRAME_1700002_CLASS = 4",

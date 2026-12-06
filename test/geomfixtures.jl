@@ -1,6 +1,5 @@
-# Fixtures of the geometry groups: direct calls into CSPICE (from the main task only), an
-# instrument kernel, Moon DSK files and synthetic bodies for the occultation cases.
-# Each call ends with `c_check`; `c_kind` gives the kind of the error.
+# Fixtures of the geometry groups: direct CSPICE calls (main task only), kernel, DSKs. Each
+# call ends with `c_check`; `c_kind` gives the error kind.
 
 isdefined(@__MODULE__, :DSKLIB) || include("dskfixtures.jl")
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")     # for `@gf_light`
