@@ -430,9 +430,8 @@ end
 """
     ekpsel([ctx,] query) -> NamedTuple
 
-Return the description of the SELECT clause of `query`, as
-`ekpsel_c`, in the named
-tuple `(n, xbegs, xends, xtypes, xclass, tabs, cols, failed, errmsg)`.
+Return the description of the SELECT clause of `query`, as `ekpsel_c`, in the named
+tuple `(n, xbegs, xends, xtypes, xclass, tabs, cols)`.
 
 - `n`: the number of SELECT items. The vectors have one element for each item.
 - `xbegs`, `xends`: first and last byte of the item in `query`, from 1 (`ekpsel_c`
@@ -440,11 +439,15 @@ tuple `(n, xbegs, xends, xtypes, xclass, tabs, cols, failed, errmsg)`.
 - `xtypes`: the data type, `:CHR`, `:DP`, `:INT` or `:TIME`.
 - `xclass`: the class of the item, always `:COL` (a column).
 - `tabs`, `cols`: the table name (never the alias) and the column name, in upper case.
-- `failed`, `errmsg`: the error flag and the message of CSPICE for the query.
 
-A query that is not valid gives `failed == true`, `n == 0` and empty vectors. The call
-throws only for an empty `query`, `SpiceError(:emptystring)`, as `ekpsel_c` does. The
-query is checked against the loaded tables, as in [`ekfind`](@ref).
+The query is checked against the loaded tables, as in [`ekfind`](@ref).
+
+!!! warning "Difference from CSPICE"
+    `ekpsel_c` returns an error flag and an error message for a query that is not
+    valid. This call throws `SpiceError(:invalidquery)` with the message of CSPICE.
+
+Throws `SpiceError(:emptystring)` for an empty `query`, as `ekpsel_c` does, and
+`SpiceError(:invalidquery)` for a query that is not valid.
 
 # References
 
@@ -452,7 +455,9 @@ query is checked against the loaded tables, as in [`ekfind`](@ref).
 """
 function ekpsel(ks::KernelSet, td::TimeDefaults, query::AbstractString)
     _chkfstr("ekpsel", "string `query`", query)       # CHKFSTR of ekpsel_c
-    return _ek_psel(ks.ektables, ks, td, query)
+    r = _ek_psel(ks.ektables, ks, td, query)
+    r.failed && throw(SpiceError(:invalidquery, r.errmsg))
+    return (; r.n, r.xbegs, r.xends, r.xtypes, r.xclass, r.tabs, r.cols)
 end
 ekpsel(ks::KernelSet, query::AbstractString) = ekpsel(ks, TimeDefaults(), query)
 ekpsel(ctx::SpiceContext, query::AbstractString) =
@@ -460,11 +465,10 @@ ekpsel(ctx::SpiceContext, query::AbstractString) =
 @_default_context_form ekpsel(query::AbstractString)
 
 """
-    ekfind([ctx,] query) -> (result::EKResult, failed::Bool, errmsg::String)
+    ekfind([ctx,] query) -> EKResult
 
-Find the rows of the loaded EK tables that satisfy `query`, as
-`ekfind_c`, and return
-them in an [`EKResult`](@ref) with the error flag and the error message of the query.
+Find the rows of the loaded EK tables that satisfy `query`, as `ekfind_c`, and return
+them in an [`EKResult`](@ref).
 
 The query has the form `SELECT <column>, ... FROM <table> [<alias>], ... [WHERE
 <constraints>] [ORDER BY <column> [ASC|DESC], ...]`. The language is the one of CSPICE;
@@ -474,15 +478,16 @@ constraints.
 
 The fetch calls take `result` as first argument.
 
-Apart from the errors listed below, a query that is not valid gives `failed == true`,
-the message of CSPICE in `errmsg` and a result without rows. Positions in a message are
-byte positions in `query`, from 1. A time value in a query is converted with the
-leap-second and clock kernels of the context and with its time defaults
-([`timdef`](@ref)); with a `KernelSet`, the time defaults of a new context.
+A time value in a query is converted with the leap-second and clock kernels of the
+context and with its time defaults ([`timdef`](@ref)); with a `KernelSet`, the time
+defaults of a new context.
 
 The call changes nothing, so many tasks can run queries at the same time.
 
 !!! warning "Difference from CSPICE"
+    `ekfind_c` returns an error flag and an error message for a query that is not
+    valid. This call throws `SpiceError(:invalidquery)` with the message of CSPICE.
+
     Rows, SELECT columns and elements count from 1, where CSPICE counts from 0. The rows
     differ from those of CSPICE N0067 where CSPICE has a defect, and this call returns
     the rows that satisfy the query:
@@ -500,8 +505,11 @@ The call changes nothing, so many tasks can run queries at the same time.
       accepts a type mismatch or a non-scalar column after it. This call refuses the
       query.
 
-Throws `SpiceError` for an empty query or one that is over a size limit:
+Throws `SpiceError` for an empty query, a query that is not valid, or one that is over
+a size limit:
 - `:emptystring` if `query` is the empty string, as in `ekfind_c`;
+- `:invalidquery` if the query is not valid; the message is the one of CSPICE, with byte
+  positions in `query` from 1;
 - `:celltoosmall` if the WHERE clause expands to more than 1000 constraints (fewer if
   the query has other clauses);
 - `:toomanyconjunctions` if it expands to more than 1000 OR branches;
@@ -534,27 +542,28 @@ julia> ctx = SpiceContext();
 
 julia> eklef(ctx, path);
 
-julia> result, failed, errmsg = ekfind(ctx, "SELECT NAME, RADIUS FROM MOONS WHERE PLANET = 4 ORDER BY NAME");
-
-julia> failed
-false
+julia> result = ekfind(ctx, "SELECT NAME, RADIUS FROM MOONS WHERE PLANET = 4 ORDER BY NAME");
 
 julia> result
 EKResult(2 rows, columns MOONS.NAME, MOONS.RADIUS)
 
-julia> ekgc(result, 1, 2)      # SELECT column 1, row 2: (value, null, found)
-("PHOBOS", false, true)
+julia> ekgc(result, 1, 2)      # SELECT column 1, row 2: (value, null)
+("PHOBOS", false)
 
 julia> ekgd(result, 2, 1)      # the radius of DEIMOS is null
-(0.0, true, true)
+(0.0, true)
 
 julia> ekcolumn(result, 2)
 2-element Vector{Union{Missing, Float64}}:
    missing
  11.1
 
-julia> ekfind(ctx, "SELECT NAME FROM MOONS WHERE")[2:3]
-(true, "Empty WHERE clause.")
+julia> try
+           ekfind(ctx, "SELECT NAME FROM MOONS WHERE")
+       catch err
+           err.kind, err.msg
+       end
+(:invalidquery, "Empty WHERE clause.")
 ```
 
 See also [`eklef`](@ref), [`ekpsel`](@ref), [`ekrcec`](@ref).
@@ -566,8 +575,8 @@ See also [`eklef`](@ref), [`ekpsel`](@ref), [`ekrcec`](@ref).
 function ekfind(ks::KernelSet, td::TimeDefaults, query::AbstractString)
     _chkfstr("ekfind", "string `query`", query)       # CHKFSTR of ekfind_c
     q, failed, errmsg = _ek_encode_query(ks.ektables, ks, td, query)
-    failed && return _ek_empty_result(), true, errmsg
-    return _ek_search(ks, q), false, ""
+    failed && throw(SpiceError(:invalidquery, errmsg))
+    return _ek_search(ks, q)
 end
 ekfind(ks::KernelSet, query::AbstractString) = ekfind(ks, TimeDefaults(), query)
 ekfind(ctx::SpiceContext, query::AbstractString) =
@@ -633,17 +642,16 @@ end
 end
 
 """
-    ekgc(result, selidx, row, elment=1) -> (cdata::String, null::Bool, found::Bool)
+    ekgc(result, selidx, row, elment=1) -> Union{Tuple{String, Bool}, Nothing}
 
 Return element `elment` of the character entry in row `row` and SELECT column `selidx`
 of `result`, without trailing blanks, as
 `ekgc_c`.
 
-`selidx`, `row` and `elment` count from 1; `ekgc_c` counts from 0. `null` is true if
-the entry is null; `cdata` is then empty and `found` is true. `found` is false if an
-array entry has fewer than `elment` elements. For a scalar column `elment` is not
-used, and `found` is true. The three results keep the form of CSPICE because a null
-entry and a missing element are two different cases.
+The result is `(cdata, null)`. `null` is true if the entry is null, and `cdata` is then
+empty. The result is `nothing` if an array entry has fewer than `elment` elements. For
+a scalar column `elment` is not used. `selidx`, `row` and `elment` count from 1;
+`ekgc_c` counts from 0.
 
 Throws `SpiceError(:invalidindex)` unless `1 <= row <= result.nmrows`, `elment >= 1`
 and `selidx` is the position of a SELECT column (checked in this order, as in CSPICE),
@@ -662,18 +670,19 @@ function ekgc(res::EKResult, selidx::Integer, row::Integer, elment::Integer = 1)
     f, col, recptr = _ek_result_entry(res, selidx, row, elment)
     _ek_fetch_check(col, (_EK_CHR,))
     v, isnull, found = _ek_elt_c(f, col, recptr, elment)
-    return String(rstrip(v, ' ')), isnull, found
+    found || return nothing
+    return String(rstrip(v, ' ')), isnull
 end
 
 """
-    ekgd(result, selidx, row, elment=1) -> (ddata::Float64, null::Bool, found::Bool)
+    ekgd(result, selidx, row, elment=1) -> Union{Tuple{Float64, Bool}, Nothing}
 
 Return element `elment` of the double precision or time entry in row `row` and SELECT
 column `selidx` of `result`, as
 `ekgd_c`. A time is in seconds past J2000 TDB.
 
-Indices, `null` and `found` are as for [`ekgc`](@ref); `ddata` is 0.0 for a null entry
-and for an element that is not found.
+The result is `(ddata, null)`, and `ddata` is 0.0 for a null entry. Indices, `null`
+and the `nothing` result are as for [`ekgc`](@ref).
 
 Throws `SpiceError(:invalidindex)` for a bad index, as [`ekgc`](@ref),
 `SpiceError(:invalidtype)` if the column has character or integer type, and
@@ -686,18 +695,20 @@ Throws `SpiceError(:invalidindex)` for a bad index, as [`ekgc`](@ref),
 function ekgd(res::EKResult, selidx::Integer, row::Integer, elment::Integer = 1)
     f, col, recptr = _ek_result_entry(res, selidx, row, elment)
     _ek_fetch_check(col, (_EK_DP, _EK_TIME))
-    return _ek_elt_d(f, col, recptr, elment)
+    v, isnull, found = _ek_elt_d(f, col, recptr, elment)
+    found || return nothing
+    return v, isnull
 end
 
 """
-    ekgi(result, selidx, row, elment=1) -> (idata::Int, null::Bool, found::Bool)
+    ekgi(result, selidx, row, elment=1) -> Union{Tuple{Int, Bool}, Nothing}
 
 Return element `elment` of the integer entry in row `row` and SELECT column `selidx` of
 `result`, as
 `ekgi_c`.
 
-Indices, `null` and `found` are as for [`ekgc`](@ref); `idata` is 0 for a null entry
-and for an element that is not found.
+The result is `(idata, null)`, and `idata` is 0 for a null entry. Indices, `null` and
+the `nothing` result are as for [`ekgc`](@ref).
 
 Throws `SpiceError(:invalidindex)` for a bad index, as [`ekgc`](@ref),
 `SpiceError(:invalidtype)` if the column does not have integer type, and
@@ -710,7 +721,9 @@ Throws `SpiceError(:invalidindex)` for a bad index, as [`ekgc`](@ref),
 function ekgi(res::EKResult, selidx::Integer, row::Integer, elment::Integer = 1)
     f, col, recptr = _ek_result_entry(res, selidx, row, elment)
     _ek_fetch_check(col, (_EK_INT,))
-    return _ek_elt_i(f, col, recptr, elment)
+    v, isnull, found = _ek_elt_i(f, col, recptr, elment)
+    found || return nothing
+    return v, isnull
 end
 
 """

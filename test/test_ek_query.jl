@@ -643,13 +643,13 @@ function ek_compare_query(ctx, query::String)
     nc, cerr, cmsg = c_ekfind(query)
     ks = KernelSet(ctx)
     eq, nerr, nmsg = Almanac._ek_encode_query(ks.ektables, ks, Almanac.timedefaults(ctx), query)
-    res, derr, dmsg = ekfind(ctx, query)
+    res, derr, dmsg = neo_ekfind(ctx, query)
     @assert derr == nerr && dmsg == nmsg
     if cerr || nerr
         same = cerr == nerr && cmsg == nmsg
         return (
             cerr = cerr, nerr = nerr, msgsame = cmsg == nmsg, nc = nc, compat = same, default = same, sameset = same,
-            nd = res.nmrows, values = Vector{Any}[], cmsg = cmsg, nmsg = nmsg, signal = :none,
+            nd = res === nothing ? 0 : res.nmrows, values = Vector{Any}[], cmsg = cmsg, nmsg = nmsg, signal = :none,
         )
     end
     rc = Almanac._ek_search(ks, eq; compat = true)
@@ -758,14 +758,22 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
                 "select  e.id ,g.gname, G.T0, EVENTS.VAL, ivec  from events e, groups g where e.grp = g.gid order by e.id",
                 "SELECT FOO FROM EVENTS",
             ]
-            a = ekpsel(ctx, q)
             b = c_ekpsel(q)
-            @test a == b
+            if b.failed
+                e = try
+                    ekpsel(ctx, q)
+                catch err
+                    err
+                end
+                @test e isa SpiceError && e.kind === :invalidquery && e.msg == b.errmsg
+            else
+                @test ekpsel(ctx, q) == Base.structdiff(b, NamedTuple{(:failed, :errmsg)})
+            end
         end
         # `ekpsel` and `ekfind` have a `KernelSet` form without time settings.
         ks, q = KernelSet(ctx), "SELECT ID, NAME FROM EVENTS WHERE ID < 50"
         @test ekpsel(ks, q) == ekpsel(ctx, q)
-        @test ekfind(ks, q)[1].nmrows == ekfind(ctx, q)[1].nmrows > 0
+        @test ekfind(ks, q).nmrows == ekfind(ctx, q).nmrows > 0
     end
 
     rng = MersenneTwister(SEED + 2)
@@ -907,16 +915,15 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
                 ("SELECT ID FROM EVENTS WHERE ID >= 16.5", x -> x >= 16.5),
                 ("SELECT ID FROM EVENTS WHERE ID = 17.5", x -> false),
             )
-            res, err, _ = ekfind(ctx, q)
-            @test !err
+            res = ekfind(ctx, q)
             @test res.nmrows == count(pred, ids)
             @test sort(ekcolumn(res, 1)) == sort(filter(pred, ids))
         end
         # (a) A row that two alternatives of an OR give comes once.
-        res, _, _ = ekfind(ctx, "SELECT ID FROM EVENTS WHERE ID < 20 OR ID < 10")
+        res = ekfind(ctx, "SELECT ID FROM EVENTS WHERE ID < 20 OR ID < 10")
         @test sort(ekcolumn(res, 1)) == sort(filter(<(20), ids))
         gids = [r[1][1] for r in groups.rows]
-        res, _, _ = ekfind(ctx, "SELECT GID FROM GROUPS WHERE GID > 100 OR GID > 50")
+        res = ekfind(ctx, "SELECT GID FROM GROUPS WHERE GID > 100 OR GID > 50")
         @test sort(ekcolumn(res, 1)) == sort(filter(>(50), gids))
         # (d) An integer value outside the 32-bit range is compared as a double; CSPICE
         # and the compatibility mode compare with the smallest 32-bit integer.
@@ -929,8 +936,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
                 ("SELECT ID FROM EVENTS WHERE VAL > 10000000000", count(>(1.0e10), vals), length(vals)),
                 ("SELECT ID FROM EVENTS WHERE ID > 3000000000", 0, length(ids)),
             )
-            res, err, _ = ekfind(ctx, q)
-            @test !err && res.nmrows == n
+            @test ekfind(ctx, q).nmrows == n
             eq, _, _ = Almanac._ek_encode_query(ks.ektables, ks, Almanac.timedefaults(ctx), q)
             @test Almanac._ek_search(ks, eq; compat = true).nmrows == nc
             cast_dependent(q) || @test nc == c_ekfind(q)[1]
@@ -956,16 +962,16 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
             @test !err
             con = only(eq.constraints)
             @test con.dval === x && con.dexact === 2.756
-            @test ekfind(ctx, q)[1].nmrows == count(v -> f(v, 2.756), vals)
+            @test ekfind(ctx, q).nmrows == count(v -> f(v, 2.756), vals)
             @test Almanac._ek_search(ks, eq; compat = true).nmrows == count(v -> f(v, x), vals) == c_ekfind(q)[1]
         end
     end
 
     ek_part("fetch calls: indices and data types") do
         q = "SELECT ID, NAME, VAL, EPOCH, IVEC, TAGS FROM EVENTS WHERE ID < 30 ORDER BY ID"
-        res, err, msg = ekfind(ctx, q)
+        res = ekfind(ctx, q)
         n, cerr, _ = c_ekfind(q)
-        @test !err && isempty(msg) && res.nmrows == n == length(res) && n > 0
+        @test res.nmrows == n == length(res) && n > 0
         @test res isa EKResult
         directi(sel, row, elt) = () -> ccall(
             (:ekgi_c, EKLIB), Cvoid, (Cint, Cint, Cint, Ref{Cint}, Ref{Cint}, Ref{Cint}),
@@ -1031,7 +1037,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         fails = Failures()
         for row in 1:n
             k = eknelt(res, 5, row)
-            check!(fails, ekgi(res, 5, row, k + 1)[2:3] == c_ekgi(5, row, k + 1)[2:3], "ekgi after the last element", row)
+            check!(fails, ekgi(res, 5, row, k + 1) == c_ekgi(5, row, k + 1), "ekgi after the last element", row)
         end
         @test isempty(fails)
         # A time column is read with ekgd.
@@ -1043,24 +1049,20 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         ivec = ekcolumn(res, 5)
         @test all(i -> ismissing(ivec[i]) ? ekgi(res, 5, i)[2] : length(ivec[i]) == eknelt(res, 5, i), 1:n)
         @test neo_kind(() -> ekcolumn(res, 7)) == :invalidindex
-        # A query with an error gives an empty result and does not throw. CSPICE can stop
-        # the program for a non-scalar column in WHERE or ORDER BY when it builds the
-        # message, so those are not sent.
+        # A query with an error throws :invalidquery. CSPICE can stop the program for a
+        # non-scalar column in WHERE or ORDER BY when it builds the message, so those are not sent.
         for q2 in (
                 "SELECT ID FROM EVENTS WHERE VEC < 3.0", "SELECT ID FROM EVENTS ORDER BY VEC",
-                "SELECT ID FROM EVENTS WHERE ID < 3 AND TAGS = 'a'", " ",
+                "SELECT ID FROM EVENTS WHERE ID < 3 AND TAGS = 'a'", " ", "SELECT FOO FROM EVENTS",
             )
-            r2, err2, msg2 = ekfind(ctx, q2)
-            @test err2 && !isempty(msg2) && r2.nmrows == 0
+            r2, err2, msg2 = neo_ekfind(ctx, q2)
+            @test err2 && !isempty(msg2) && r2 === nothing
         end
-        bad, err, msg = ekfind(ctx, "SELECT FOO FROM EVENTS")
-        @test err && !isempty(msg) && bad.nmrows == 0
-        @test neo_kind(() -> ekgi(bad, 1, 1)) == :invalidindex
     end
 
     ek_part("a result stays valid after its files are unloaded; unload and reload") do
         q = "SELECT E.ID, G.GNAME, L.TAG FROM EVENTS E, LINKS L, GROUPS G WHERE E.ID = L.EID AND L.GID = G.GID ORDER BY E.ID"
-        res, _, _ = ekfind(ctx, q)
+        res = ekfind(ctx, q)
         before = neo_ek_result(res)
         unload(ctx, paths[2])
         SPICE.unload(paths[2])
@@ -1085,13 +1087,12 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         # The same file twice in the load list holds its tables once.
         furnsh(ctx, paths[3])
         @test ekntab(ctx) == 3
-        res2, _, _ = ekfind(ctx, "SELECT GID FROM GROUPS")
-        @test res2.nmrows == length(groups.rows)
+        @test ekfind(ctx, "SELECT GID FROM GROUPS").nmrows == length(groups.rows)
         unload(ctx, paths[3])
-        @test ekfind(ctx, "SELECT GID FROM GROUPS")[1].nmrows == length(groups.rows)
+        @test ekfind(ctx, "SELECT GID FROM GROUPS").nmrows == length(groups.rows)
         kclear(ctx)
         @test ekntab(ctx) == 0
-        @test ekfind(ctx, "SELECT GID FROM GROUPS")[2]
+        @test neo_kind(() -> ekfind(ctx, "SELECT GID FROM GROUPS")) === :invalidquery
     end
 
     ek_part("load errors: tables that do not fit") do
@@ -1139,7 +1140,7 @@ group("EK queries: catalogue, query corpus against CSPICE and against the model"
         order = "SELECT ID FROM LONGSTR ORDER BY S"
         joined = "SELECT A.ID FROM LONGSTR A, LONGSTR B WHERE A.S = B.S"
         c = neo_context([path])
-        ids(q) = (r = ekfind(c, q); r[2] ? r[3] : [ekgi(r[1], 1, k)[1] for k in 1:r[1].nmrows])
+        ids(q) = (r = ekfind(c, q); [ekgi(r, 1, k)[1] for k in 1:r.nmrows])
         @test ids(order) == [4, 2, 3, 1]
         @test ids(order * " DESC") == [1, 3, 2, 4]
         @test sort(ids(joined)) == [1, 2, 3, 4]

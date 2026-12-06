@@ -872,11 +872,10 @@ and many tasks can read one result at the same time. It is never modified.
 
 # Examples
 ```julia
-result, failed, errmsg = ekfind("SELECT NAME, RADIUS FROM MOONS ORDER BY NAME")
-failed && throw(ArgumentError(errmsg))
+result = ekfind("SELECT NAME, RADIUS FROM MOONS ORDER BY NAME")
 for row in 1:length(result)
-    name, _, _ = ekgc(result, 1, row)
-    radius, isnull, _ = ekgd(result, 2, row)
+    name, _ = ekgc(result, 1, row)
+    radius, isnull = ekgd(result, 2, row)
     println(name, " ", isnull ? "unknown" : radius)
 end
 ```
@@ -896,11 +895,6 @@ Base.length(r::EKResult) = r.nmrows
 Base.show(io::IO, r::EKResult) = print(
     io, "EKResult(", r.nmrows, " rows, columns ",
     join(r.selname, ", "), ")"
-)
-
-_ek_empty_result() = EKResult(
-    0, _EKQSeg[], Matrix{Int32}(undef, 0, 0),
-    Matrix{Int32}(undef, 0, 0), Int[], Int[], Symbol[], String[]
 )
 
 """

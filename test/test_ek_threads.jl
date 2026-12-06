@@ -32,8 +32,7 @@ group("EK queries: thread safety", Kernels.LSK) do
         "SELECT ID, GNAME FROM EVENTS, GROUPS WHERE VAL < WEIGHT AND ID < 12 AND GID < 30",
     ]
     answer(ctx, q) = begin
-        res, err, msg = ekfind(ctx, q)
-        err && error("query failed: $msg")
+        res = ekfind(ctx, q)
         (ntab = ekntab(ctx), rows = neo_ek_result(res))
     end
     ctxA = neo_context(base)
@@ -53,7 +52,7 @@ group("EK queries: thread safety", Kernels.LSK) do
         end
         @test all(par[k] == ansB[(k - 1) % nq + 1] for k in 1:(nq * reps))
         # One result object read by many tasks at the same time.
-        res, _, _ = ekfind(ctxB, queries[3])
+        res = ekfind(ctxB, queries[3])
         serial = neo_ek_result(res)
         same = Vector{Bool}(undef, 64)
         Threads.@threads for k in 1:64
@@ -85,7 +84,7 @@ group("EK queries: thread safety", Kernels.LSK) do
                     round += 1
                     for i in 1:nq
                         j = (i + 3 * r + round - 1) % nq + 1
-                        res, err, _ = ekfind(ctx, queries[j])
+                        res, err, _ = neo_ekfind(ctx, queries[j])
                         # The result is read after the writer had time to unload its files.
                         yield()
                         rows = err ? nothing : neo_ek_result(res)
@@ -97,7 +96,7 @@ group("EK queries: thread safety", Kernels.LSK) do
                         else
                             bad += 1
                         end
-                        held += res.nmrows
+                        held += err ? 0 : res.nmrows
                     end
                 end
                 (; bad, sawA, sawB, n, held)

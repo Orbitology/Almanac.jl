@@ -636,6 +636,16 @@ const RECORD_WRITERS = Dict(
 const EK_QUERY = Set(["ekfind", "eknelt", "ekgc", "ekgd", "ekgi"])
 const CURRENT_EK = Ref{Any}(nothing)   # result of the last ekfind
 
+# `f()`, or `nothing` for a query error, which CSPICE reports through its error flag
+function ek_query(f)
+    return try
+        f()
+    catch err
+        (err isa SpiceError && err.kind === :invalidquery) || rethrow()
+        nothing
+    end
+end
+
 function default_mapping(ctx, c::Call)
     name = lowercase(c.name)
     if name == "dasrdc"
@@ -711,8 +721,9 @@ function default_mapping(ctx, c::Call)
         a = Dict(x.name => x for x in c.inputs)
         out = Dict(o.name => o for o in c.outputs)
         if name == "ekfind"
-            res, failed, msg = ekfind(ctx, jl(a["query"]))
-            CURRENT_EK[] = failed ? nothing : res
+            res = ek_query(() -> ekfind(ctx, jl(a["query"])))
+            failed = res === nothing
+            CURRENT_EK[] = res
             pairs = Any[("error", out["error"].values, Any[failed])]
             failed || push!(pairs, ("nmrows", out["nmrows"].values, Any[res.nmrows]))
             return pairs
@@ -722,9 +733,10 @@ function default_mapping(ctx, c::Call)
         CURRENT_EK[] === nothing && throw(UnmappedHandle())
         res, s, r = CURRENT_EK[], jl(a["selidx"]), jl(a["row"])
         name == "eknelt" && return [("nelt", out["nelt"].values, Any[eknelt(res, s, r)])]
-        v, isnull, found = getfield(Almanac, Symbol(name))(res, s, r, jl(a["elment"]))
-        pairs = Any[("found", out["found"].values, Any[found])]
-        found || return pairs
+        got = getfield(Almanac, Symbol(name))(res, s, r, jl(a["elment"]))
+        pairs = Any[("found", out["found"].values, Any[got !== nothing])]
+        got === nothing && return pairs
+        v, isnull = got
         push!(pairs, ("null", out["null"].values, Any[isnull]))
         isnull && return pairs
         dk = only(k for k in keys(out) if k in ("cdata", "ddata", "idata"))
@@ -1796,10 +1808,10 @@ const MAPPINGS = Dict{String, Function}(
     "ekops" => (ctx, c) -> (h = ekops(); c.failed || (HMAP[c.outputs[1].values[1]] = h); []),
     "ekpsel" => function (ctx, c)
         # SPICELIB: the item types and classes as words; byte positions from 1 in both
-        r = ekpsel(ctx, jl(c.inputs[1]))
+        r = ek_query(() -> ekpsel(ctx, jl(c.inputs[1])))
         out = Dict(o.name => o for o in c.outputs)
-        pairs = Any[("error", out["error"].values, Any[r.failed])]
-        r.failed && return pairs
+        pairs = Any[("error", out["error"].values, Any[r === nothing])]
+        r === nothing && return pairs
         n = r.n
         push!(pairs, ("n", out["n"].values, Any[n]))
         for (k, v) in (("xbegs", r.xbegs), ("xends", r.xends))
@@ -1913,8 +1925,7 @@ const MAPPINGS = Dict{String, Function}(
     "dtpool" => function (ctx, c)
         found, n, typ = c.outputs[1].values[1], c.outputs[2].values[1], c.outputs[3].values[1]
         r = dtpool(ctx, jl(c.inputs[1]))
-        # Almanac: (0, :X) when absent
-        r[2] === :X && return [("found", Any[found], Any[false])]
+        r === nothing && return [("found", Any[found], Any[false])]
         found || return [("found", Any[false], Any[true])]
         return [("n,type", Any[n, typ], Any[r[1], string(r[2])])]
     end,

@@ -20,10 +20,7 @@ false, except these calls:
 - [`gdpool`](@ref), [`gipool`](@ref) and [`gcpool`](@ref) throw a
   [`SpiceError`](@ref) of kind `:kernelvarnotfound`;
 - [`expool`](@ref), [`daffna`](@ref) and [`daffpa`](@ref) return `false`;
-- [`dtpool`](@ref) returns `(0, :X)`, where `:X` marks a missing variable, and
-  [`gnpool`](@ref) an empty vector;
-- [`ekgc`](@ref), [`ekgd`](@ref) and [`ekgi`](@ref) return the flag as the third
-  element of their result.
+- [`gnpool`](@ref) returns an empty vector.
 
 ## Contexts and errors
 

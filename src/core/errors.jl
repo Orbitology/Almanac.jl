@@ -55,7 +55,7 @@ const ERROR_KINDS = (
     :invalidframe, :invalidframedef, :invalidgeometry, :invalidindex, :invalidlimbtype,
     :invalidlocus, :invalidlonextent, :invalidmetadata, :invalidmethod, :invalidname, :invalidnode,
     :invalidnumint, :invalidnumints, :invalidnumrec, :invalidocctype, :invalidoperation,
-    :invalidoption, :invalidplane, :invalidradii, :invalidradius, :invalidrefframe,
+    :invalidoption, :invalidplane, :invalidquery, :invalidradii, :invalidradius, :invalidrefframe,
     :invalidrollstep, :invalidsclkrate, :invalidsclkstring, :invalidsclktime,
     :invalidsearchstep, :invalidselection, :invalidshadow, :invalidshape,
     :invalidshapecombo, :invalidsize, :invalidstarttime, :invalidstate, :invalidstep,

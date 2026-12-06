@@ -274,10 +274,12 @@ group(
             )
             isempty(name) && continue
             @test expool(ctx, name) == SPICE.expool(name)
-            @test dtpool(ctx, name) == SPICE.dtpool(name)
+            # SPICE.jl gives (0, :X) for an absent variable
+            want = SPICE.dtpool(name)
+            @test dtpool(ctx, name) == (want[2] === :X ? nothing : want)
         end
-        @test dtpool(ctx, "NOT_THERE") == (0, :X)
-        @test (@inferred dtpool(ks, "BODY399_RADII")) == (3, :N)
+        @test dtpool(ctx, "NOT_THERE") === nothing
+        @test dtpool(ks, "BODY399_RADII") == (3, :N)
         @test (@inferred expool(ks, "BODY399_RADII")) === true
 
         for t in (

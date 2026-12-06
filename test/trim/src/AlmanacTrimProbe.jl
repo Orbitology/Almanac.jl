@@ -52,7 +52,7 @@ function pool()
     pdpool("PROBE_D", [1.0, 2.5, -3.25])
     pipool("PROBE_I", [7, -8])
     pcpool("PROBE_C", ["alpha", "beta"])
-    n, type = dtpool("PROBE_D")
+    n, type = something(dtpool("PROBE_D"), (0, :X))
     return csum(gdpool("PROBE_D")) + csum(gipool("PROBE_I")) + csum(gcpool("PROBE_C")) +
         n + csum(String(type)) + csum(gdpool("BODY399_RADII"))
 end
@@ -268,12 +268,8 @@ function ek()
     end
     ekcls(h)
     furnsh(path)
-    res, failed, msg = ekfind("SELECT ID, TARGET, RANGE FROM OBSERVATIONS WHERE ID > 42")
-    failed && return NaN
-    i, inull, ifound = ekgi(res, 1, 1)
-    c, cnull, cfound = ekgc(res, 2, 1)
-    d, dnull, dfound = ekgd(res, 3, 1, 2)
-    return csum(i) + csum(c) + d + csum(inull) + csum(cnull) + csum(dfound)
+    res = ekfind("SELECT ID, TARGET, RANGE FROM OBSERVATIONS WHERE ID > 42")
+    return csum(ekgi(res, 1, 1)) + csum(ekgc(res, 2, 1)) + csum(ekgd(res, 3, 1, 2))
 end
 
 function spkwrite()
