@@ -1,7 +1,5 @@
-# Aberration corrections: one-way light time and stellar aberration for reception and
-# transmission, as CSPICE applies them (`spkez`, `spkacs`, `spkaps`, `spkltc`, `spkapo`,
-# `stelab`), and the time derivatives of any order of the corrected position. Pure functions
-# of the `KernelSet`, without allocation; discrete decisions use `primal`.
+# Aberration corrections as CSPICE applies them (`spkez`, `spkacs`, `spkaps`, `spkltc`,
+# `spkapo`, `stelab`), with time derivatives. No allocation; decisions use `primal`.
 
 # --- the correction as a plain-bits value -------------------------------------------
 
@@ -472,9 +470,8 @@ function abcorr_position(
     )
     inertial = _is_inertial(ks, ref)
     iref = inertial ? ref : Int32(1)
-    # Both branches return a pair of the same type. With `spk_jet` of order 1 in one
-    # branch and of order 0 in the other, the two results share one storage slot, and a
-    # pass of Enzyme stops on a slot that holds results of two different types.
+    # Both branches return a pair of one type: `spk_jet` of order 1 in one and order 0 in
+    # the other would share a storage slot, and Enzyme fails on a slot of two types.
     robs, vobs = corr.stellar ? _ssb(ks, obs, et, iref) : _ssbpos_still(ks, obs, et, iref)
     r, lt = _apo(ks, targ, et, iref, corr, robs, vobs)
     inertial && return r, lt
@@ -529,10 +526,8 @@ function _lt_series(
     g = inv(1 - q.k)
     l0 = convert(T, q.ltprev)
     L = Taylor{N, T}(l0)
-    # Newton steps on the series. Coefficient n of the map F(ℓ) = |p(ℓ)| / c is
-    # `k * ℓ_n` plus a function of the lower coefficients, so one step with the factor
-    # 1 / (1 - k) makes one more coefficient final.
-    # invariant: before step j the coefficients 0 .. j-1 of L are final
+    # Newton steps: coefficient n of |p(ℓ)| / c is `k * ℓ_n` plus lower ones, so each step
+    # with factor 1 / (1 - k) finalizes one more. invariant: before step j, L[0..j-1] final
     for _ in 1:N
         F = _norm3(_ssbpos(ks, body, t + s * L, iref) - ro) / CLIGHT
         L = _taylor(l0, map((l, f) -> l + (f - l) * g, L.d, F.d))
@@ -702,23 +697,21 @@ evaluates a query of [`state_query`](@ref). With ForwardDiff loaded, `et` can be
 dual number. The call allocates as [`spkezr`](@ref) does: its docstring gives the
 condition.
 
-Order 0 is the position of [`spkezr`](@ref), to rounding. With `CN` or `CN+S` it can
-differ from the position of [`spkpos`](@ref) by up to 2e-11 relative, as that of
-`spkezr` does (see [Known limits of accuracy](@ref)). Every higher order is the exact
-derivative of that position as a function of `et`, except order 1 in the frames named
-below. The other exceptions are the SPK types
-whose velocity is not the derivative of their position: types 3, 8, 9, 10, 14 and 15,
-and the subtypes 0 and 1 of types 18 and 19. For these types, order 1 of a geometric
+Order 0 is the position of [`spkezr`](@ref), to rounding, and to the last bit for a
+geometric position and `N >= 1`. With `CN` or `CN+S` it can differ from the position
+of [`spkpos`](@ref) by up to 2e-11 relative, as that of `spkezr` does (see
+[Known limits of accuracy](@ref)). Every higher order is the exact derivative of that
+position as a function of `et`, in every frame. The exceptions are the SPK types whose
+velocity is not the derivative of their position: types 3, 8, 9, 10, 14 and 15, and
+the subtypes 0 and 1 of types 18 and 19. For these types, order 1 of a geometric
 position is the velocity that the segment stores or computes, as in `spkezr`, and the
 higher orders are its derivatives.
 
-For a geometric state, orders 0 and 1 are the state of `spkezr` for every `N`. In a
-frame whose `sxform` rate is not the derivative of its rotation (CK, PCK and dynamic
-frames, see [`pxder`](@ref)), order 1 is then not the derivative of order 0, and the
-orders from 2 on are the exact derivatives. With an `LT` correction, order 1 differs
-from the velocity of `spkezr`, because CSPICE approximates the rate of the light time;
+Order 1 differs from the velocity of `spkezr` in the frames whose `sxform` rate follows
+the rates of CSPICE (the table of [`pxder`](@ref)), and with an `LT` correction,
+because CSPICE approximates the rate of the light time;
 [Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform")
-gives the size of the difference. A dual-number epoch gives the values of this call,
+gives the size of the differences. A dual-number epoch gives the values of this call,
 and derivative parts that are the exact derivatives of the values of the lower order.
 
 With a correction, the function differentiated is, in the inertial frame centered at
@@ -764,9 +757,8 @@ function spkder(
     _check_jet_order(N, "spkder")
     t, e, r = body_code(ks, targ), check_epoch(et), frame_id(ks, ref)
     corr, o = Aberration(abcorr), body_code(ks, obs)
-    jet = abcorr_jet(ks, t, e, r, corr, o, Val(N))
-    (N >= 2 && corr.geometric) || return jet
-    return _spkder_state(jet, abcorr_jet(ks, t, e, r, corr, o, Val(1)))
+    corr.geometric && return _spkder_geometric(spk_jet, ks, (ks, t, e, r, o), Val(N))
+    return abcorr_jet(ks, t, e, r, corr, o, Val(N))
 end
 @_context_forms spkder(
     targ::NameOrID, et::Real, ref::NameOrID, abcorr::AbcorrArg, obs::NameOrID, v::Val
@@ -1012,6 +1004,25 @@ Only the first two characters of `dir` count, as in CSPICE: `"-> "` is `"->"`.
 Throws `SpiceError(:emptystring)` if `dir` is empty, `SpiceError(:baddirection)` if
 `dir` does not begin with `"->"` or `"<-"`, `SpiceError(:badarg)` if `etobs` is not
 finite (CSPICE does not check this), and the SPK errors of [`spkgeo`](@ref).
+
+# Examples
+A body at rest one light second from the solar system barycenter (ID 0):
+```jldoctest
+julia> h = spkops();
+
+julia> x = [clight(), 0, 0, 0, 0, 0];
+
+julia> spkw09(h, -1000, 0, "J2000", -10.0, 10.0, "fixed", 1, [x, x], [-10.0, 10.0])
+
+julia> ctx = SpiceContext();
+
+julia> furnsh(ctx, h; name = "fixed");
+
+julia> ettarg, elapsd = ltime(ctx, 0.0, 0, "->", -1000);
+
+julia> ettarg ≈ 1.0 && elapsd ≈ 1.0
+true
+```
 
 # References
 

@@ -1,7 +1,5 @@
-# Ephemeris tables: the position of one body relative to another on a fixed interval, as
-# one flat array of Chebyshev coefficients on intervals of equal length. A query needs no
-# kernel set, segment search or chain of bodies, so it suits an optimizer loop and a GPU
-# kernel (the table is `isbits` when its array is; see `ext/AlmanacAdaptExt.jl`).
+# Ephemeris tables: the position of one body relative to another on a fixed interval, as a
+# flat array of Chebyshev coefficients on equal intervals. A query needs no kernel set.
 
 # The sizes agree, `length(coef) == k * ncoef * nint` tested without a product that can
 # wrap, and the span from `t0` to `t0 + nint * dt` is finite.
@@ -115,15 +113,12 @@ the records of the kernels covers whole records, so its span can be wider.
 """
 @inline table_span(tab::EphemerisTable) = (tab.t0, _tab_last(tab.t0, tab.nint * tab.dt))
 
-# A query at `et` is in the table if `0 <= et - t0 <= nint * dt`. The test is on the
-# difference: `dt = (t1 - t0) / nint` (`nint` a power of 2) gives `t1 - t0 == nint * dt`
-# exactly, but `t0 + nint * dt` can round below `t1` when `t1 - t0` is rounded (for
-# example when `t0 < 0 < t1`).
+# A query at `et` is in the table if `0 <= et - t0 <= nint * dt`; the test is on the
+# difference because `t0 + nint * dt` can round below `t1`.
 @inline _tab_inside(t0::Float64, len::Float64, t::Float64) = 0.0 <= t - t0 <= len
 
-# The last epoch `et` with `et - t0 <= len`, the end of the span of a table. `et - t0`
-# rounded is monotonic in `et`, so a bisection on the order of the doubles finds it; near
-# 0 a walk by single ulps could take 1e18 steps.
+# The last epoch `et` with `et - t0 <= len`, the end of the span. `et - t0` rounded is
+# monotonic in `et`, so a bisection on the doubles finds it; a walk by ulps takes too long.
 function _tab_last(t0::Float64, len::Float64)
     @assert len >= 0.0
     stop = t0 + len
@@ -163,9 +158,14 @@ Base.show(io::IO, tab::EphemerisTable{T}) where {T} = print(
 
 """
     table_jet(tab, et, Val(N)) -> NTuple{N+1,SVector{3}}
+    table_jet(tab, ets::AbstractArray, Val(N)) -> array of NTuple{N+1,SVector{3}}
 
 Return the position from the ephemeris table `tab` at `et`, in km, and its time
 derivatives to order `N`.
+
+The method on an array of epochs checks the range once, from the smallest and the
+largest epoch, and then evaluates each epoch without the bounds check, also on a GPU.
+It returns an array of the same type as `ets`, such as a `CuArray` for a `CuArray`.
 
 Element `k + 1` is the derivative of order `k`, in km/s^k; every order is a
 derivative of the position polynomial. `et` is in seconds past J2000 TDB and is a
@@ -173,16 +173,22 @@ plain number or a dual number. A plain epoch is used as `Float64` also when the
 coefficients are `Float32`. The call reads no kernel and does not allocate.
 
 Throws `SpiceError(:badarg)` unless `N` is an `Int` >= 0. Throws
-`SpiceError(:spkinsuffdata)` if `et` is outside [`table_span`](@ref)`(tab)`. The
-check is a bounds check: under `@inbounds`, as in a GPU kernel, it is removed, and an
-epoch outside the table gives the extrapolation of the nearest interval.
+`SpiceError(:spkinsuffdata)` if an epoch is outside [`table_span`](@ref)`(tab)`, and
+returns an empty array for an empty `ets`. For one epoch the check is a bounds check:
+under `@inbounds`, as in a GPU kernel, it is removed, and an epoch outside the table
+gives the extrapolation of the nearest interval.
 
 See also [`table_position`](@ref), [`table_state`](@ref).
 """
-Base.@propagate_inbounds function table_jet(tab::EphemerisTable{T}, et::Real, v::Val{N}) where {T, N}
+Base.@propagate_inbounds function table_jet(tab::EphemerisTable, et::Real, v::Val{N}) where {N}
     _check_jet_order(N, "table_jet")
+    @boundscheck _tab_inside(tab.t0, tab.nint * tab.dt, primal(et)) || _throw_table_range()
+    return _table_jet(tab, et, v)
+end
+
+# The evaluation without checks, which the batch methods broadcast
+@inline function _table_jet(tab::EphemerisTable{T}, et::Real, v::Val) where {T}
     t = primal(et)
-    @boundscheck _tab_inside(tab.t0, tab.nint * tab.dt, t) || _throw_table_range()
     i = clamp(unsafe_trunc(Int, (t - tab.t0) / tab.dt), 0, tab.nint - 1)
     radius = tab.dt / 2
     s = (et - (tab.t0 + (2i + 1) * radius)) / radius
@@ -194,8 +200,10 @@ end
 
 """
     table_position(tab, et) -> SVector{3}
+    table_position(tab, ets::AbstractArray) -> array of SVector{3}
 
-Return the position from the ephemeris table `tab` at `et`, in km.
+Return the position from the ephemeris table `tab` at `et`, in km, or at each epoch of
+`ets`.
 
 `et` is in seconds past J2000 TDB. The bodies and the frame are `tab.target`,
 `tab.observer` and `tab.frame`. The rules for the epoch, for `@inbounds` and for the
@@ -207,22 +215,49 @@ Base.@propagate_inbounds table_position(tab::EphemerisTable, et::Real) = table_j
 
 """
     table_state(tab, et) -> SVector{6}
+    table_state(tab, ets::AbstractArray) -> array of SVector{6}
 
 Return the position (km) and the velocity (km/s) from the ephemeris table `tab` at
-`et`.
+`et`, or at each epoch of `ets`.
 
 The velocity is the derivative of the position polynomial. For SPK data whose
 velocity is the derivative of the position, such as type 2, it is therefore order 1 of
-[`spkder`](@ref) to the accuracy of the table; with an `LT` correction, that differs
-from the velocity of [`spkezr`](@ref). The rules for the epoch, for `@inbounds` and for
-the number types are those of [`table_jet`](@ref).
+[`spkder`](@ref) to the accuracy of the table; with an `LT` correction, or in a frame
+whose `sxform` rate follows the rates of CSPICE (the table of [`pxder`](@ref)), that
+differs from the velocity of [`spkezr`](@ref). The rules for the epoch, for `@inbounds`,
+for the number types and for an array of epochs are those of [`table_jet`](@ref).
 
-Throws `SpiceError(:spkinsuffdata)` if `et` is outside the table.
+Throws `SpiceError(:spkinsuffdata)` if an epoch is outside the table.
 """
 Base.@propagate_inbounds function table_state(tab::EphemerisTable, et::Real)
     r, v = table_jet(tab, et, Val(1))
     return vcat(r, v)
 end
+
+# Batch evaluation: one range check from the extremes, then a broadcast with no check,
+# also under --check-bounds=yes. The `Ref` lets `adapt` move the table to the device.
+@inline _tab_position_nb(tab, et) = _table_jet(tab, et, Val(0))[1]
+@inline _tab_state_nb(tab, et) = (jet = _table_jet(tab, et, Val(1)); vcat(jet[1], jet[2]))
+@inline _tab_rotation_nb(tab, et) = _table_rotation_jet(tab, et, Val(0))[1]
+struct _TabJetNB{N} end
+@inline (::_TabJetNB{N})(tab, et) where {N} = _table_jet(tab, et, Val(N))
+struct _TabRotJetNB{N} end
+@inline (::_TabRotJetNB{N})(tab, et) where {N} = _table_rotation_jet(tab, et, Val(N))
+
+function _tab_batch(f, tab, ets::AbstractArray)
+    if !isempty(ets)
+        len = tab.nint * tab.dt
+        lo, hi = minimum(primal, ets), maximum(primal, ets)
+        (_tab_inside(tab.t0, len, lo) && _tab_inside(tab.t0, len, hi)) || _throw_table_range()
+    end
+    return broadcast(f, Ref(tab), ets)
+end
+
+table_jet(tab::EphemerisTable, ets::AbstractArray, ::Val{N}) where {N} =
+    (_check_jet_order(N, "table_jet"); _tab_batch(_TabJetNB{N}(), tab, ets))
+table_position(tab::EphemerisTable, ets::AbstractArray) =
+    _tab_batch(_tab_position_nb, tab, ets)
+table_state(tab::EphemerisTable, ets::AbstractArray) = _tab_batch(_tab_state_nb, tab, ets)
 
 # --- Construction ---
 
@@ -706,24 +741,29 @@ Base.show(io::IO, tab::RotationTable{T}) where {T} = print(
 
 """
     table_rotation_jet(tab, et, Val(N)) -> NTuple{N+1,SMatrix{3,3}}
+    table_rotation_jet(tab, ets::AbstractArray, Val(N)) -> array of NTuple{N+1,SMatrix{3,3}}
 
 Return the rotation matrix from the rotation table `tab` at `et` and its time
-derivatives to order `N`.
+derivatives to order `N`, or at each epoch of `ets`.
 
 Element `k + 1` is the derivative of order `k`, in 1/s^k; every order is a derivative
 of the polynomials of the table. Order 1 thus follows order 1 of [`pxder`](@ref), which
 lists the frame classes for which the derivative block of [`sxform`](@ref) differs.
 `et` is in seconds past J2000 TDB. The rules for the
-epoch, for `@inbounds` and for the number types are those of [`table_jet`](@ref). The
-call reads no kernel and does not allocate.
+epoch, for `@inbounds`, for the number types and for an array of epochs are those of
+[`table_jet`](@ref). The call on one epoch reads no kernel and does not allocate.
 
 Throws `SpiceError(:badarg)` unless `N` is an `Int` >= 0, and
-`SpiceError(:spkinsuffdata)` if `et` is outside [`table_span`](@ref)`(tab)`.
+`SpiceError(:spkinsuffdata)` if an epoch is outside [`table_span`](@ref)`(tab)`.
 """
-Base.@propagate_inbounds function table_rotation_jet(tab::RotationTable{T}, et::Real, v::Val{N}) where {T, N}
+Base.@propagate_inbounds function table_rotation_jet(tab::RotationTable, et::Real, v::Val{N}) where {N}
     _check_jet_order(N, "table_rotation_jet")
+    @boundscheck _tab_inside(tab.t0, tab.nint * tab.dt, primal(et)) || _throw_table_range()
+    return _table_rotation_jet(tab, et, v)
+end
+
+@inline function _table_rotation_jet(tab::RotationTable{T}, et::Real, v::Val{N}) where {T, N}
     t = primal(et)
-    @boundscheck _tab_inside(tab.t0, tab.nint * tab.dt, t) || _throw_table_range()
     i = clamp(unsafe_trunc(Int, (t - tab.t0) / tab.dt), 0, tab.nint - 1)
     radius = tab.dt / 2
     s = _tab_arg(T, (et - (tab.t0 + (2i + 1) * radius)) / radius)
@@ -737,17 +777,23 @@ end
 
 """
     table_rotation(tab, et) -> SMatrix{3,3}
+    table_rotation(tab, ets::AbstractArray) -> array of SMatrix{3,3}
 
-Return the rotation matrix from frame `tab.from` to frame `tab.to` at `et`, from the
-rotation table `tab`.
+Return the rotation matrix from frame `tab.from` to frame `tab.to` at `et`, or at each
+epoch of `ets`, from the rotation table `tab`.
 
-`et` is in seconds past J2000 TDB. The rules for the epoch, for `@inbounds` and for
-the number types are those of [`table_jet`](@ref).
+`et` is in seconds past J2000 TDB. The rules for the epoch, for `@inbounds`, for the
+number types and for an array of epochs are those of [`table_jet`](@ref).
 
-Throws `SpiceError(:spkinsuffdata)` if `et` is outside the table.
+Throws `SpiceError(:spkinsuffdata)` if an epoch is outside the table.
 """
 Base.@propagate_inbounds table_rotation(tab::RotationTable, et::Real) =
     table_rotation_jet(tab, et, Val(0))[1]
+
+table_rotation_jet(tab::RotationTable, ets::AbstractArray, ::Val{N}) where {N} =
+    (_check_jet_order(N, "table_rotation_jet"); _tab_batch(_TabRotJetNB{N}(), tab, ets))
+table_rotation(tab::RotationTable, ets::AbstractArray) =
+    _tab_batch(_tab_rotation_nb, tab, ets)
 
 """
     rotation_table([ctx,] from, to, t0, t1; tol=nothing, ncoef=16, maxintervals=65536)

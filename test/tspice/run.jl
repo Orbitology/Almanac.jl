@@ -1,15 +1,5 @@
-# tspice: record NAIF's SPICELIB test calls if needed, replay them against Almanac.jl and
-# compare the mismatches with the baseline (details in test/tspice/README.md).
-#     julia --project=test test/tspice/run.jl [options] [FAMILY ...]
-#     --dir DIR            recording, oracle and results (default ~/.cache/almanac-tspice)
-#     --record             record again
-#     --jobs N             parallel processes (default: CPU threads, 3 GB free memory each)
-#     --no-oracle          no check of mismatches with CSPICE and no baseline
-#     --julia-math         replay with Julia's math functions at tolerance 1e-12 / 1e-14
-#                          (TSPICE_RTOL, TSPICE_ATOL) instead of CORE-MATH at zero
-#     --update-baseline    make this run the baseline
-#     --baseline-from DIR  write the baseline from the results of a full run in DIR
-# Exit status 1: a failure or a mismatch outside the baseline; 2: an incomplete setup.
+# tspice: record NAIF's SPICELIB test calls, replay them, compare to the baseline.
+#     julia --project=test test/tspice/run.jl [options] [FAMILY ...]  (README.md "Options")
 
 using SHA: sha256
 

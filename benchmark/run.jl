@@ -1,8 +1,5 @@
-# Run the benchmark scripts, each in a new process that writes `results/<script>.md`, and
-# list the Almanac rows with a CSPICE row in `summary.md`. Default: `states aberration
-# rotations api latency`. Environment: ALMANAC_BENCH_SECONDS, ALMANAC_BENCH_REPS,
-# ALMANAC_BENCH_THREADS, ALMANAC_KERNEL_DIR.
-#     julia --startup-file=no --project=benchmark benchmark/run.jl [script ...]
+# Runs each script in a new process (`results/<script>.md`, `summary.md`); default scripts:
+# states aberration rotations api latency. Env: ALMANAC_BENCH_{SECONDS,REPS,THREADS}.
 
 using Printf, Dates
 

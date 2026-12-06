@@ -1,6 +1,5 @@
 # Frame information (`frinfo`, `cidfrm`, `cnmfrm`, `ccifrm`), frame lists (`bltfrm`,
-# `kplfrm`), fixed-offset frame data (`tkfram`), body orientation (`tipbod`, `tisbod`),
-# binary PCK contents (`pckfrm`, `pckcov`) and body constants (`bodfnd`, `bodvcd`).
+# `kplfrm`), `tkfram`, body orientation (`tipbod`, `tisbod`), `pckfrm`, `pckcov`, `bodfnd`.
 
 """
     frinfo([ctx,] frcode) -> Union{Nothing,Tuple{Int,Int,Int}}
@@ -126,9 +125,8 @@ function cidfrm(ks::KernelSet, cent::Integer)
     end
     v === nothing || return _frame_of_object(ks, v)
     cent == 399 && return 10013, "IAU_EARTH"
-    # The binary search of `bschoi_` over the built-in frames in the order of their
-    # centers. For a center with several frames (all inertial frames have the center 0)
-    # the answer is the frame that this search meets first, as in CSPICE.
+    # The binary search of `bschoi_` over the built-in frames in the order of their centers:
+    # of several frames with one center (all inertial frames have 0), the first found wins.
     left, right = 1, length(_FRAME_CENTER_ORDER)
     while left <= right     # invariant: a frame with the center `cent` is in left:right, if any
         i = (left + right) ÷ 2
@@ -598,7 +596,7 @@ into the vector `ids`, as
 read from disk and need not be loaded.
 
 !!! warning "Difference from CSPICE"
-    The vector comes first, as in SPICE.jl; CSPICE has the cell last.
+    The vector comes first; CSPICE has the cell last.
 
 Throws the errors of [`pckfrm`](@ref).
 
@@ -644,7 +642,7 @@ The result is the union of the old content of `cover` with the new intervals. Se
 [`pckcov`](@ref) for the intervals and the errors.
 
 !!! warning "Difference from CSPICE"
-    The window comes first, as in SPICE.jl; CSPICE has the cell last.
+    The window comes first; CSPICE has the cell last.
 
 # References
 

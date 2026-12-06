@@ -1,7 +1,5 @@
-# The byte writers of the number and time formats, and `_ByteBuf`, the buffer in which
-# `et2utc` and `etcal` build their result without the heap. A writer returns the buffer: a
-# `Vector{UInt8}` changes in place, an immutable `_ByteBuf` comes back as a new value.
-# `_inline` makes the `String63` that the calls return.
+# Byte writers of the number and time formats, and `_ByteBuf`, in which `et2utc` and `etcal`
+# build results without the heap; a writer returns the buffer (new for an immutable one).
 
 # At most 63 bytes, the capacity of a `String63`. Byte `i` is byte `(i - 1) % 8` of word
 # `(i - 1) ÷ 8 + 1`; the bytes past `len` are undefined, and `_inline` never reads them.
@@ -20,9 +18,8 @@ end
 
 _ByteBuf() = _ByteBuf(ntuple(_ -> zero(UInt64), Val(8)), 0)
 
-# The part of the `AbstractString` interface that the `String63` constructor reads
-# (InlineStrings 1.x and 2.x). It is faster than `InlineStrings.addcodeunit`, which shifts
-# all 64 bytes for each byte.
+# The `AbstractString` methods that the `String63` constructor reads (InlineStrings 1.x,
+# 2.x); faster than `InlineStrings.addcodeunit`, which shifts all 64 bytes per byte.
 Base.ncodeunits(b::_ByteBuf) = b.len
 Base.codeunit(::_ByteBuf) = UInt8
 Base.codeunit(b::_ByteBuf, i::Int) = _bget(b, i)
@@ -117,10 +114,8 @@ function _putint(b::_ByteBuf, n::Integer, width::Int = 1)
     return b
 end
 
-# `_StackVec`, a fixed-length vector for the state of a parser: an `MVector` whose index
-# check throws without a reference to the vector, so the compiler keeps it on the stack when
-# its users are inlined. Elements go through a pointer, as in StaticArrays, so
-# `--check-bounds=yes` adds no check.
+# `_StackVec`: an `MVector` whose index check throws without referencing the vector, so
+# inlined users keep it on the stack; pointer access adds no `--check-bounds=yes` check.
 struct _StackVec{N, T}
     data::MVector{N, T}
 end

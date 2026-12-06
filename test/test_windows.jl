@@ -1,6 +1,5 @@
-# Group: windows (sets of disjoint closed intervals) against the SPICE cells of CSPICE. The
-# endpoint vectors must be equal bit for bit; endpoints are small integers and halves, so
-# equal endpoints, touching and singleton intervals occur often.
+# Group: windows (sets of disjoint closed intervals) against SPICE cells; endpoints bitwise
+# equal. Endpoints are small integers and halves: equal and touching intervals occur.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).

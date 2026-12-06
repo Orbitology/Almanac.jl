@@ -1,7 +1,5 @@
-# Group: two-line elements (SGP4 and SDP4) and SPK segments of type 10 against CSPICE, on
-# the 29 verification sets of Vallado et al. (2006). The last bit of sin and cos differs
-# between Julia and the C library and the Kepler equation amplifies it by about 1/(1 - e)^2,
-# which sets `SGP4_RTOL` and `SGP4_RTOL_E97`.
+# Group: two-line elements (SGP4, SDP4) and SPK type 10 against CSPICE, 29 verification
+# sets. Julia and C `sin`, `cos` differ in the last bit; Kepler amplifies it by 1/(1 - e)^2.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).
@@ -195,7 +193,7 @@ function sgp4_oracle(f)
 end
 
 "`f()`, or the Almanac error that it throws."
-function sgp4_neo(f)
+function sgp4_alm(f)
     try
         return f()
     catch e
@@ -323,9 +321,9 @@ function sgp4_time(f, n::Int, et::Float64, args...)
     return (time_ns() - t) / n + 0.0 * acc
 end
 
-sgp4_neo_x(ctx, body, et) = spkgeo(ctx, body, et, 1, 399)[1][1]
-sgp4_neo_x3(ctx, body, et) = spkder(ctx, body, et, 1, 399, Val(3))[4][1]
-sgp4_neo_ev(ctx, g, el, et) = evsgp4(ctx, et, g, el)[1]
+sgp4_alm_x(ctx, body, et) = spkgeo(ctx, body, et, 1, 399)[1][1]
+sgp4_alm_x3(ctx, body, et) = spkder(ctx, body, et, 1, 399, Val(3))[4][1]
+sgp4_alm_ev(ctx, g, el, et) = evsgp4(ctx, et, g, el)[1]
 sgp4_c_x(body, et) = SPICE.spkgeo(body, et, "J2000", 399)[1][1]
 sgp4_c_ev(g, el, et) = sgp4_c_evsgp4(et, g, el)[1]
 
@@ -363,7 +361,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
     )
     base = String[Kernels.LSK, Kernels.PCK11, geoker]
     oracle_load(base)
-    ctx0 = neo_context(base)
+    ctx0 = alm_context(base)
     iau_earth = Int(namfrm(ctx0, "IAU_EARTH"))
 
     geophs = Float64[bodvrd(ctx0, 399, name)[1] for name in SGP4_GEOPHS_NAMES]
@@ -429,9 +427,8 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
         @test wrong != pair
         @test getelm(ctx0, 1957, wrong) == getelm(ctx0, 1957, pair)
         @test SPICE.getelm(1957, wrong) == SPICE.getelm(1957, pair)
-        # A day or a year outside the 32-bit integers wraps, as in CSPICE. The day goes
-        # through a C cast of a double, whose result CSPICE takes from the processor: the
-        # value of x86 on every machine.
+        # A day or a year outside the 32-bit integers wraps, as in CSPICE; the day goes
+        # through a C cast of a double, which CSPICE takes from the processor (x86 value).
         huge = [pair[1][1:18] * "20029154791435" * pair[1][33:end], pair[2]]
         @test getelm(ctx0, 1957, huge)[1] == -1.855420505999868e14
         Sys.ARCH === :x86_64 && @test getelm(ctx0, 1957, huge)[1] == SPICE.getelm(1957, huge)[1]
@@ -459,7 +456,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
             @test r isa SPICE.SpiceError
             @test throws_kind(() -> getelm(ctx0, 1957, lines), :badtle)
         end
-        @test sgp4_neo(() -> getelm(ctx0, 1957, [l1])) isa Almanac.SpiceError
+        @test sgp4_alm(() -> getelm(ctx0, 1957, [l1])) isa Almanac.SpiceError
         # A first year outside the 32-bit integers is a bad argument.
         @test throws_kind(() -> getelm(ctx0, 2^31, [l1, l2]), :badarg)
         # Blanks after column 69 are not an error in either engine.
@@ -496,7 +493,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
             for dt in minutes
                 et = ep + 60 * dt
                 sc = sgp4_oracle(() -> sgp4_c_evsgp4(et, geophs, el))
-                sn = sgp4_neo(() -> evsgp4(ctx0, et, geophs, el))
+                sn = sgp4_alm(() -> evsgp4(ctx0, et, geophs, el))
                 if sc isa Exception || sn isa Exception
                     errors_ev[class] += 1
                     (sc isa Exception) == (sn isa Exception) || (mismatch += 1)
@@ -586,8 +583,8 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
     spkcls(hn)
 
     SPICE.furnsh(pc)
-    ctx = neo_context(vcat(base, pc))
-    ctxn = neo_context(vcat(base, pn))
+    ctx = alm_context(vcat(base, pc))
+    ctxn = alm_context(vcat(base, pn))
 
     @apart @testset "type 10 segments against CSPICE" begin
         fails = Failures()
@@ -604,7 +601,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
             w2, wb, mismatch, valid = 0.0, 0.0, 0, 0
             for et in ets
                 sc = sgp4_oracle(() -> SPICE.spkgeo(body, et, "J2000", 399)[1])
-                sn = sgp4_neo(() -> spkgeo(ctx, body, et, 1, 399)[1])
+                sn = sgp4_alm(() -> spkgeo(ctx, body, et, 1, 399)[1])
                 if sc isa Exception || sn isa Exception
                     errors_seg[class] += 1
                     (sc isa Exception) == (sn isa Exception) || (mismatch += 1)
@@ -668,8 +665,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
 
     @apart @testset "spkw10 against CSPICE, word for word" begin
         # Three sets per segment, 29 segments. The four nutation numbers of a packet can
-        # differ (CSPICE computes them with the C library sine and cosine); the evaluator of
-        # CSPICE N0067 does not read them.
+        # differ (CSPICE uses C library `sin`, `cos`); the CSPICE evaluator ignores them.
         count, worst = sgp4_word_diff(pn, pc)
         measured(
             @sprintf(
@@ -707,8 +703,8 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
                 )
             )
             # Each engine reads the file of the other one.
-            ca = neo_context(vcat(base, qc))
-            cb = neo_context(vcat(base, qn))
+            ca = alm_context(vcat(base, qc))
+            cb = alm_context(vcat(base, qn))
             SPICE.furnsh(qn)
             w = 0.0
             ets = vcat(
@@ -745,7 +741,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
         dafada(h, data)
         dafena(h)
         spkcls(h)
-        co = neo_context(vcat(base, po))
+        co = alm_context(vcat(base, po))
         SPICE.furnsh(po)
         w = 0.0
         fails = Failures()
@@ -772,8 +768,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
             jerk(t) = ForwardDiff.derivative(acc, t)
             worst = zeros(3)
             # Between the first two sets, away from an element epoch, the middle (CSPICE
-            # changes the pair of sets) and a step of the resonance integrator (720 minutes
-            # from an element epoch).
+            # changes the pair) and a step of the resonance integrator (720 minutes).
             for _ in 1:6
                 u = rand(rng, (0.2 + 0.25 * rand(rng), 0.55 + 0.25 * rand(rng)))
                 et = s.epochs[1] + u * (s.epochs[2] - s.epochs[1])
@@ -793,10 +788,8 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
                         sgp4_vecdiff(jet[3], fd),
                     )
                 )
-                # A rotating frame applies the jet of the frame to the jet of the segment as
-                # if the velocity were the derivative of the position; the SGP4 velocity is
-                # that only to about 1e-4, so order 2 agrees with the body-fixed velocity
-                # difference to that level.
+                # A rotating frame applies the frame jet to the segment jet as if the
+                # velocity were the derivative; SGP4 velocity is that to 1e-4.
                 jb = spkder(ctx, body, et, iau_earth, 399, Val(2))
                 velb(t) = spkezr(ctx, body, t, iau_earth, "NONE", 399)[1][SVector(4, 5, 6)]
                 check!(fails, jb[1] == spkezr(ctx, body, et, iau_earth, "NONE", 399)[1][SOneTo(3)], "IAU_EARTH order 0 = position", id, et)
@@ -822,9 +815,8 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
             check!(fails, SVector{6}(ntuple(i -> der(ser[i])[1], 6)) == f(et), "evsgp4 series order 0", id)
             within!(fails, sgp4_vecdiff(SVector{6}(ntuple(i -> der(ser[i])[2], 6)), d1(et)), SGP4_AD_RTOL[1], "evsgp4 series order 1", id)
             within!(fails, sgp4_vecdiff(SVector{6}(ntuple(i -> der(ser[i])[3], 6)), d2(et)), SGP4_AD_RTOL[2], "evsgp4 series order 2", id)
-            # The SGP4 velocity is not the derivative of the position (the model uses the
-            # rates of some terms only); the two agree to about 1e-4 (reported, with a loose
-            # bound).
+            # The SGP4 velocity is not the derivative of the position (the model uses some
+            # rates only); the two agree to about 1e-4 (reported, with a loose bound).
             hc = 1.0
             fdc = (sgp4_c_evsgp4(et + hc, geophs, el)[1:3] - sgp4_c_evsgp4(et - hc, geophs, el)[1:3]) / (2hc)
             within!(fails, sgp4_vecdiff(d1(et)[SOneTo(3)], fdc), SGP4_FD_RTOL, "evsgp4 derivative against CSPICE differences", id)
@@ -875,7 +867,7 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
         # `spk_eval` has no kernel set, so it has no leap seconds.
         @test throws_kind(() -> Almanac.spk_eval(data, seg, et, Val(1)), :notsupported)
         # A context without a leap-second kernel.
-        nolsk = neo_context([pc])
+        nolsk = alm_context([pc])
         @test throws_kind(() -> spkgeo(nolsk, -100005, et, 1, 399), :noleapseconds)
         @test throws_kind(() -> evsgp4(nolsk, et, geophs, parsed[5][2]), :noleapseconds)
         # Wrong counts of constants or elements.
@@ -963,12 +955,12 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
         @test throws_kind(() -> w(-5, 399, "J2000", t0, t1, "x", geophs, [e[1:9] for e in elems], epochs), :badarg)
         w(-5, 399, "J2000", t0, t1, "accepted", geophs, elems, epochs)
         spkcls(h)
-        cw = neo_context(vcat(base, pw))
+        cw = alm_context(vcat(base, pw))
         @test length(KernelSet(cw).spk[Int32(-5)]) == 1
         @test spkgeo(cw, -5, t0 + 50.0, 1, 399)[1] isa SVector{6, Float64}
         # A file that is open for reading only.
         hr = dafopr(pw)
-        @test sgp4_neo(
+        @test sgp4_alm(
             () -> spkw10(
                 ctx0, hr, -6, 399, "J2000", t0, t1, "x", geophs, elems,
                 epochs
@@ -996,10 +988,10 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
             ep, el = parsed[id]
             g8, e10 = SVector{8}(geophs), SVector{10}(el)
             for n in (200, nsample(500, 20000))         # the first pass compiles
-                a = sgp4_time(sgp4_neo_x, n, et, ctx, body)
+                a = sgp4_time(sgp4_alm_x, n, et, ctx, body)
                 b = sgp4_time(sgp4_c_x, n, et, body)
-                c = sgp4_time(sgp4_neo_x3, n, et, ctx, body)
-                d = sgp4_time(sgp4_neo_ev, n, et, ctx0, g8, e10)
+                c = sgp4_time(sgp4_alm_x3, n, et, ctx, body)
+                d = sgp4_time(sgp4_alm_ev, n, et, ctx0, g8, e10)
                 e = sgp4_time(sgp4_c_ev, n, et, geophs, el)
                 n == 200 || measured(
                     @sprintf(
@@ -1013,9 +1005,8 @@ group("17. two-line elements and SPK type 10", Kernels.LSK, Kernels.PCK11) do
     end
 
     @apart @testset "spksub and spkpvn of type 10 against CSPICE" begin
-        # The CSPICE files of 1 and 250 sets of "spkw10 against CSPICE". The windows end on
-        # a set epoch, between two sets and before the first set, so the subset takes the
-        # set before the start and the set after the stop.
+        # The CSPICE files of 1 and 250 sets of "spkw10 against CSPICE". Windows end on a
+        # set epoch, between two sets and before the first: the subset takes the neighbors.
         rng10 = MersenneTwister(SEED + 1710)
         fails = Failures()
         for n in (1, 250)

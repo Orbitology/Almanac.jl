@@ -1,6 +1,5 @@
-# Group: states against CSPICE. Error measure: |Almanac - CSPICE| per component, absolute
-# and relative to the norm of the CSPICE vector; the assertions are on the quantiles q75 and
-# q99 of the relative difference and on the maximum absolute difference.
+# Group: states against CSPICE; error is |Almanac - CSPICE| per component, absolute,
+# relative. Assertions: quantiles q75, q99 of relative error; maximum absolute error.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).
@@ -18,7 +17,7 @@ group("1. states against CSPICE", Kernels.FULL_SET_FILES...) do
     rng = MersenneTwister(SEED)
     set = Kernels.full_set()
     oracle_load(set)
-    ctx = neo_context(set)
+    ctx = alm_context(set)
 
     bodies = spk_bodies(Kernels.DE440S)
     @test length(bodies) >= 14
@@ -143,7 +142,7 @@ group("1b. states against CSPICE, de430", Kernels.DE430, Kernels.LSK) do
     rng = MersenneTwister(SEED + 1)
     set = [Kernels.LSK, Kernels.DE430]
     oracle_load(set)
-    ctx = neo_context(set)
+    ctx = alm_context(set)
     bodies = spk_bodies(Kernels.DE430)
     @test length(bodies) >= 14
     epochs = random_epochs(rng, 20, DE430_COVERAGE...)

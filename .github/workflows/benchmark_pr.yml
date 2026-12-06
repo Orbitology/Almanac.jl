@@ -22,9 +22,8 @@ permissions:
 jobs:
   bench:
     # Only a branch of this repository gets a token that can comment; Dependabot's
-    # token is read-only. No workflow runs in a private repository.
+    # token is read-only.
     if: >-
-      github.event.repository.private == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest

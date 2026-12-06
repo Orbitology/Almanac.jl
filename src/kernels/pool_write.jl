@@ -1,7 +1,5 @@
 # Kernel-pool write calls (`pdpool`, `pcpool`, `pipool`, `dvpool`, `lmpool`, `ldpool`,
-# `clpool`), the read calls that `pool_api.jl` lacks, `boddef` and the watchers. An edit
-# builds a new pool and `KernelSet` under the lock of the context and swaps it in, as
-# `furnsh` does; what an edit survives is in the docstrings.
+# `clpool`), the reads `pool_api.jl` lacks, `boddef` and watchers; an edit swaps a snapshot.
 
 # The sizes of `szpool`: the parameters of `pool.c`.
 const _POOL_X_SIZES = (
@@ -612,13 +610,13 @@ function expool(ks::KernelSet, name::AbstractString)
 end
 
 """
-    dtpool([ctx,] name) -> (n::Int, type::Symbol)
+    dtpool([ctx,] name) -> Union{Tuple{Int, Symbol}, Nothing}
 
-Return the number of values and the type of the kernel-pool variable `name`, as
-`dtpool_c`.
+Return `(n, type)`, the number of values and the type of the kernel-pool variable
+`name`, as `dtpool_c`.
 
-`type` is `:N` for numbers and `:C` for strings. A variable that is not in the pool
-gives `(0, :X)`; this takes the place of the `found` flag of CSPICE, as in SPICE.jl.
+`type` is `:N` for numbers and `:C` for strings. The result is `nothing` if the
+variable is not in the pool.
 
 !!! warning "Difference from CSPICE"
     Blanks around `name` are ignored; CSPICE ignores only the trailing blanks and keeps
@@ -633,7 +631,7 @@ julia> ctx = SpiceContext();
 julia> pcpool(ctx, "NAMES", ["a", "b"]);
 
 julia> dtpool(ctx, "NAMES"), dtpool(ctx, "ABSENT")
-((2, :C), (0, :X))
+((2, :C), nothing)
 ```
 
 # References
@@ -643,7 +641,7 @@ julia> dtpool(ctx, "NAMES"), dtpool(ctx, "ABSENT")
 function dtpool(ks::KernelSet, name::AbstractString)
     _chkfstr("dtpool", "variable name", name)     # CHKFSTR of dtpool_c
     v = get(ks.pool, strip(name), nothing)
-    v === nothing && return 0, :X
+    v === nothing && return nothing
     return length(v), v isa Vector{Float64} ? :N : :C
 end
 
@@ -773,7 +771,7 @@ case is ignored. The result holds at most `room` names, from match number `start
 The result is empty if nothing matches; there is no `found` flag.
 
 !!! warning "Difference from CSPICE"
-    `start` counts from 1, as in SPICE.jl; CSPICE counts from 0. The matches are in
+    `start` counts from 1; CSPICE counts from 0. The matches are in
     ascending order of the name; CSPICE returns them in the order of its hash table.
 
 Throws `SpiceError(:emptystring)` if `name` is the empty string and
@@ -852,7 +850,7 @@ strings. The result is `nothing` if the variable is absent, is numeric, or has f
 strings; this takes the place of the `found` flag.
 
 !!! warning "Difference from CSPICE"
-    `nth` counts from 1, as in SPICE.jl; CSPICE counts from 0.
+    `nth` counts from 1; CSPICE counts from 0.
     Blanks around `item` are ignored; CSPICE ignores only the trailing blanks and keeps
     the leading ones as part of the name.
 
@@ -1046,8 +1044,8 @@ This call has no CSPICE counterpart.
 
 Keep the value and compare it later to find out whether the pool changed. A call
 counts once if the pool after it differs from the pool before it. A call that leaves
-every variable with the same values does not count, also when it marks agents for
-[`cvpool`](@ref), as [`pdpool`](@ref) of the values that the variable has.
+every variable with the values it had does not count, even when it marks agents for
+[`cvpool`](@ref), as [`pdpool`](@ref) does when it writes the same values.
 
 # Examples
 ```jldoctest

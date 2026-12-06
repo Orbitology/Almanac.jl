@@ -1,7 +1,5 @@
-# Digital shape kernels, type 2 (triangular plates): ray-surface intercept geometry, volume
-# elements and segment selection. The functions are ports of CSPICE routines in the
-# operation order of SPICELIB (the `_m_` kernels of `math/kernels.jl`), so the plate and the
-# point are the same to rounding level. All are pure and none allocates.
+# DSK type 2 (plates): ray-surface intercept, volume elements, segment selection. Ports of
+# CSPICE in SPICELIB operation order (`_m_` kernels); pure, no allocation.
 
 const _DSK_DPMAX = floatmax(Float64)
 const _DSK_ZAXIS = Vec3{Float64}(0.0, 0.0, 1.0)

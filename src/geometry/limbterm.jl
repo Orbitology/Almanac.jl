@@ -1,7 +1,5 @@
-# Limb points, terminator points and tangent points: `limbpt`, `termpt` and `tangpt`, with
-# `zztangnt`, `zztanslv`, `zztanutl` (tangent rays on DSK surfaces) and `zzedtmpt`
-# (terminator point of an ellipsoid). The calls allocate their result vectors; the work on
-# each point does not. The epoch is a plain number.
+# Limb, terminator and tangent points: `limbpt`, `termpt`, `tangpt`, with `zztangnt`,
+# `zztanslv`, `zztanutl` (DSK tangent rays), `zzedtmpt` (ellipsoid). The epoch is plain.
 
 const _GEO_LOC_CENTER = 1
 const _GEO_LOC_ELLIPSOID = 2

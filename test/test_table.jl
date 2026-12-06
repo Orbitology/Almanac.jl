@@ -1,7 +1,5 @@
 # Group: ephemeris and rotation tables against CSPICE at random epochs. On the native grid
-# (geometric, inertial, SPK type 2) the table is the kernel polynomial: the position agrees
-# to 6e-16 relative and the velocity to 8e-13. An interpolated table agrees within `maxerr`
-# plus the difference of Almanac and CSPICE.
+# (geometric, inertial, SPK type 2) the table is the kernel polynomial.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).
@@ -10,6 +8,7 @@ isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
 import ForwardDiff
 import Adapt
+import JLArrays
 
 struct ToFloat32 end
 Adapt.adapt_storage(::ToFloat32, x::Array{Float64}) = Float32.(x)
@@ -21,7 +20,7 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
     rng = MersenneTwister(SEED + 41)
     set = Kernels.full_set()
     oracle_load(set)
-    ctx = neo_context(set)
+    ctx = alm_context(set)
     t0, t1 = 7.0e8 + 1234.5, 7.0e8 + 200 * 86400.0
     rel(a, b) = norm(a - b) / norm(b)
 
@@ -230,6 +229,21 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         @test isbits(small) && table_position(small, 1.5) == SVector(2.0, 5.0, 8.0)
     end
 
+    @apart @testset "array of epochs" begin
+        tab = ephemeris_table(ctx, 301, t0, t1, "J2000", "NONE", 399)
+        rtab = Almanac.RotationTable(collect(1.0:(9 * 4 * 8)), 0.0, 1.0, 8, 4, 1, 2, 0.0)
+        lo, hi = table_span(tab)
+        ets = collect(range(lo, hi; length = 33))
+        rets = collect(range(0.0, 8.0; length = 33))
+        @test table_jet(tab, ets, Val(2)) == [table_jet(tab, et, Val(2)) for et in ets] &&
+            table_rotation(rtab, rets) == [table_rotation(rtab, et) for et in rets]
+        @test throws_kind(() -> table_state(tab, [lo, hi + 1.0]), :spkinsuffdata) &&
+            throws_kind(() -> table_rotation(rtab, [-1.0, 0.0]), :spkinsuffdata)
+        # A device array in, a device array out, as a CuArray on a GPU
+        gpu = table_state(Adapt.adapt(JLArrays.JLArray, tab), JLArrays.JLArray(ets))
+        @test gpu isa JLArrays.JLArray{SVector{6, Float64}, 1} && Array(gpu) == table_state(tab, ets)
+    end
+
     @apart @testset "export as an SPK segment" begin
         dir = mktempdir()
         tab = ephemeris_table(ctx, 301, t0, t1, "ECLIPJ2000", "NONE", 399)
@@ -265,7 +279,7 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         h2 = spkopn(p2, "TABLE", 0)
         table_to_spk(ctx, h2, Almanac.EphemerisTable{Float32}(fit), "earth, single precision")
         spkcls(h2)
-        own = neo_context([p])
+        own = alm_context([p])
         SPICE.kclear(); SPICE.furnsh(Kernels.LSK); SPICE.furnsh(p)
         ep = ev = ec = 0.0
         for et in random_epochs(rng, 500, lo, hi)
@@ -279,7 +293,7 @@ group("ephemeris table", Kernels.FULL_SET_FILES...) do
         # The segment keeps the bodies, the frame and the span of the table.
         seg = only(KernelSet(own).spk[Int32(301)])
         @test (seg.center, seg.dtype, seg.t0, seg.t1) == (399, 2, lo, hi)
-        own2 = neo_context([p2])
+        own2 = alm_context([p2])
         seg2 = only(KernelSet(own2).spk[Int32(399)])
         @test (seg2.center, seg2.frame, seg2.dtype) == (301, fit.frame, 2)
         d = KernelSet(own2).daf[seg2.file]

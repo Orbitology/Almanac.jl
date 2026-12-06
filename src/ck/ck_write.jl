@@ -1,6 +1,5 @@
-# CK writers: `ckopn`, `ckcls` and `ckw01` to `ckw06`, with the input checks of the SPICELIB
-# routine in the same order and data equal bit for bit to those of CSPICE. Quaternions are
-# scalar first; `spk_write.jl` has the frame argument, `ctx` and the error kinds.
+# CK writers `ckopn`, `ckcls`, `ckw01` to `ckw06`: SPICELIB input checks in order, data
+# equal bit for bit to CSPICE. Quaternions are scalar first.
 
 """
     ckopn(path, ifname, ncomch=0) -> DAFHandle
@@ -114,11 +113,11 @@ mini-segment `mini` if `mini > 0`), is zero.
         who::AbstractString, flat::Vector{Float64}, a::Int, i::Int, mini::Int = 0
     )
     (flat[a] == 0.0 && flat[a + 1] == 0.0 && flat[a + 2] == 0.0 && flat[a + 3] == 0.0) &&
-        _ck_zero_quat(who, i, mini)
+        _ck_write_zeroquat(who, i, mini)
     return nothing
 end
 
-@noinline _ck_zero_quat(who, i, mini) = throw(
+@noinline _ck_write_zeroquat(who, i, mini) = throw(
     SpiceError(
         :zeroquaternion, "$who: the quaternion at index $i" *
             (mini > 0 ? " within mini-segment $mini" : "") * " has magnitude zero"
@@ -192,8 +191,8 @@ meaning in every `ckwNN` writer. [`ckw06`](@ref) names the coverage `first`, `la
 - `avvs`: for each record, the angular velocity of the frame of `inst` relative to
   `ref`, in `ref` (rad/s); or `nothing`.
 
-The number of records is `length(sclkdp)`. A table such as `quats` is a vector of vectors
-(the form of SPICE.jl), a matrix with one record in each column, or a flat vector.
+The number of records is `length(sclkdp)`. A table such as `quats` is a vector of
+vectors, a matrix with one record in each column, or a flat vector.
 
 The segment has angular velocity if `avvs` holds one vector for each record, and none if
 `avvs` is `nothing`; this takes the place of the `avflag` argument of CSPICE. Another
@@ -383,7 +382,7 @@ end
 Write a CK segment of type 3 (pointing with linear interpolation inside intervals), as
 `ckw03_c`.
 
-`sclkdp` holds the times of the `nrec` records (encoded spacecraft clock ticks), `quats`
+`sclkdp` holds the times of the records (encoded spacecraft clock ticks), `quats`
 their quaternions and `starts` the start times of the interpolation intervals. Inside
 an interval the pointing is interpolated between adjacent records; between the last
 record of an interval and the start of the next there is none. `avvs` is as for
@@ -868,9 +867,8 @@ end
     rate::Real, nints::Integer, starts
 )
 
-# The mini-segments of CK type 6 for `_seg_minis` (see `_SPK19_MINI`). As in SPICELIB, the
-# last epoch of a mini-segment is compared with the start of its interval, so a mini-segment
-# may end before its interval and leave a coverage gap.
+# Mini-segments of CK type 6 for `_seg_minis` (see `_SPK19_MINI`). As in SPICELIB, the last
+# epoch of a mini-segment is compared with its interval start, so a gap can result.
 const _CK06_MINI = (
     pktszs = _CK5_PACKSZ, maxsub = 3, maxdeg = 23, endbound = false,
     kname = "CK type 6", count = "mini-segment", bounds = "mini-segment interval",

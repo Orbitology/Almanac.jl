@@ -1,7 +1,5 @@
-# Group 17: dynamic (class 5) and switch (class 6) frames against CSPICE. CSPICE
-# differentiates by a central difference over about 1 s, so thresholds are per frame, about
-# 10x the measured noise. Test code compiles at `@optlevel 0` (until the end of the file);
-# compilation dominates.
+# Group 17: dynamic (class 5) and switch (class 6) frames against CSPICE, which
+# differentiates by a central difference over 1 s: thresholds per frame (10x noise).
 
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
@@ -84,10 +82,8 @@ const DF_TOL = Dict(
     "DT_SWITCH_TIME" => (5.0e-14, 5.0e-9, 5.0e-14, 5.0e-10),
     "DT_SWITCH_NEST" => (5.0e-14, 5.0e-9, 5.0e-14, 5.0e-10),
     "DT_PRODUCT" => (5.0e-14, 5.0e-9, 5.0e-14, 5.0e-10),
-    # A velocity given in a dynamic frame: CSPICE differentiates a quantity that already
-    # holds a numerical derivative. The residual of a cubic fit of the `pxform` elements
-    # over 20 s is 1.1e-11 in both engines (7e-16 for `DT_GSE`), and they differ by up to
-    # 8e-12.
+    # A velocity in a dynamic frame: CSPICE differentiates a quantity that already holds a
+    # numerical derivative. A cubic fit of `pxform` over 20 s leaves 1.1e-11.
     "DT_TWOVEC_IN_DYN" => (5.0e-10, 5.0e-4, 5.0e-10, 5.0e-4),
 )
 
@@ -139,7 +135,7 @@ group(
     rng = MersenneTwister(SEED + 17)
     set = [Kernels.LSK, Kernels.PCK11, Kernels.DE440S, DynFix.frame_kernel()]
     oracle_load(set)
-    ctx = neo_context(set)
+    ctx = alm_context(set)
     ks = KernelSet(ctx)
     span = 5.5e8
     nepoch = nsample(30, 150)
@@ -160,7 +156,7 @@ group(
         @test all(d -> d.errkind === :none, values(ks.dyn))
         @test all(d -> d.errkind === :none, values(ks.switch))
         # A snapshot without a dynamic frame has no inner snapshot.
-        @test KernelSet(neo_context([Kernels.LSK, Kernels.PCK11])).inner === nothing
+        @test KernelSet(alm_context([Kernels.LSK, Kernels.PCK11])).inner === nothing
         @test ks.inner !== nothing && ks.inner.ks.inner !== nothing
         @test ks.inner.ks.inner.ks.inner === nothing
     end
@@ -226,17 +222,19 @@ group(
             check!(fails, ForwardDiff.value.(j) == r, "frame_jet order 0", name, et)
         end
         @test isempty(fails)
-        # Regression: a Dual epoch and spkder of order 2 took the velocity of the exact jet,
-        # not the sxform rate of spkezr (8 percent off in DT_GSE_INERTIAL).
+        # Regressions in DT_GSE_INERTIAL (sxform rate 8 percent off): a Dual epoch took the
+        # exact rate as the spkezr value, and order 1 of spkder took the sxform rate.
         et = 1.2345e8
         s = spkezr(ctx, "MOON", et, "DT_GSE_INERTIAL", "NONE", "EARTH")[1]
         @test ForwardDiff.value.(spkezr(ctx, "MOON", ForwardDiff.Dual(et, 1.0), "DT_GSE_INERTIAL", "NONE", "EARTH")[1]) == s
-        @test vcat(spkder(ctx, "MOON", et, "DT_GSE_INERTIAL", "EARTH", Val(3))[1:2]...) == s
+        r, v = spkder(ctx, "MOON", et, "DT_GSE_INERTIAL", "EARTH", Val(1))
+        @test r == s[SOneTo(3)]
+        fd = df_fd(t -> spkpos(ctx, "MOON", t, "DT_GSE_INERTIAL", "NONE", "EARTH")[1], et, 1.0)
+        @test isapprox(v, fd; rtol = 1.0e-9)
     end
 
-    # With the arithmetic of `zzdynfrm_` (`vhat_`, `dvhat_`, `ducrss_`),
-    # `frmchg_` (`zzmsxf_`) and `spkgeo_` (`mxvg_`) the results equal CSPICE to the last bit
-    # for these frames, whose vectors need no sine or cosine. Own random stream.
+    # With the arithmetic of `zzdynfrm_`, `frmchg_` (`zzmsxf_`), `spkgeo_` (`mxvg_`) the
+    # results equal CSPICE bitwise for these frames (no sine or cosine). Own stream.
     @apart @testset "two-vector frames and spkezr to the last bit" begin
         r2 = MersenneTwister(SEED + 1701)
         fails = Failures()
@@ -251,9 +249,8 @@ group(
         @test isempty(fails)
     end
 
-    # An of-date frame and an inertial-state frame on a PCK base: `zzdynfrm_` goes to the
-    # base and back, so the Earth rotation rate cancels down to the precession rate (8e-12
-    # rad/s) or zero, and the difference is relative to that rate. Own random stream.
+    # An of-date and an inertial-state frame on a PCK base: `zzdynfrm_` goes to the base and
+    # back, so the Earth rotation rate cancels to the precession rate (8e-12 rad/s) or 0.
     @apart @testset "of-date and inertial-state frames on a PCK base frame" begin
         r4 = MersenneTwister(SEED + 1703)
         rate = 7.292115e-5
@@ -272,10 +269,8 @@ group(
         @test ds <= 5.0e-15
     end
 
-    # The rates of the of-date frames come from the analytic rates of `zzeprc76_`,
-    # `zzenut80_` and `zzmobliq_` through `eul2xf_`, as in `zzdynfrm_`. `zzmobliq_` is
-    # compared to the last bit; the others use `sin` and `cos`, whose last bit differs
-    # between Julia and the C library. Own random stream.
+    # The of-date rates come from the analytic rates of `zzeprc76_`, `zzenut80_`,
+    # `zzmobliq_` through `eul2xf_`; only `zzmobliq_` is bit-exact (others: `sin`, `cos`).
     @apart @testset "of-date rates as zzeprc76_, zzenut80_, zzmobliq_" begin
         r3 = MersenneTwister(SEED + 1702)
         n = 200
@@ -326,8 +321,7 @@ group(
             a, b = rand(rng, names), rand(rng, names)
             et = (2 * rand(rng) - 1) * 2.9e8
             # `DT_TWOVEC_IN_DYN` has rounding noise of about 1e-11 in both engines (see
-            # `DF_TOL`) on one side of about 8 percent of the pairs; these pairs are a
-            # sample with the limit of that frame.
+            # `DF_TOL`) on about 8 percent of the pairs: a sample with that limit.
             noisy = (a == "DT_TWOVEC_IN_DYN") != (b == "DT_TWOVEC_IN_DYN")
             push!(noisy ? dxl : dx, maximum(abs.(pxform(ctx, a, b, et) .- SPICE.pxform(a, b, et))))
         end
@@ -382,8 +376,7 @@ group(
                     check!(fails, !iszero(dR), "inertial: nonzero derivative", name, et)
                 else
                     # Floor 1e-12 rad/s: the rate of a true-of-date frame passes near zero,
-                    # where the difference of `sxform` and `pxder` (at most 2.6e-17 rad/s,
-                    # terms that the rates of `zzwahr_` omit) does not.
+                    # where the `sxform`-`pxder` difference (at most 2.6e-17) does not.
                     es = max(es, df_rel(sx, dR, 1.0e-12))
                 end
             end
@@ -450,7 +443,7 @@ group(
                 name in ("DT_SWITCH_TIME", "DT_SWITCH_NEST")
             et = edge + delta
             want = df_oracle_kind(:pxform_c, "J2000", name, et)
-            got = neo_kind(() -> pxform(ctx, "J2000", name, et))
+            got = alm_kind(() -> pxform(ctx, "J2000", name, et))
             check!(fails, got == want, "error kind", name, et, want, got)
             got === :none || continue
             worst = max(worst, maximum(abs.(pxform(ctx, "J2000", name, et) .- SPICE.pxform("J2000", name, et))))
@@ -515,21 +508,21 @@ group(
     @apart @testset "definitions that are not valid, and the recursion limit" begin
         set2 = [set..., DynFix.error_kernel()]
         oracle_load(set2)
-        ctx2 = neo_context(set2)     # the load itself does not throw
+        ctx2 = alm_context(set2)     # the load itself does not throw
         et = 1.0e8
         lines = String[]
         for (name, kind) in DynFix.ERROR_FRAMES
             @test namfrm(ctx2, name) == SPICE.namfrm(name) != 0
             want = df_oracle_kind(:pxform_c, "J2000", name, et)
-            got = neo_kind(() -> pxform(ctx2, "J2000", name, et))
+            got = alm_kind(() -> pxform(ctx2, "J2000", name, et))
             push!(lines, @sprintf("  %-17s Almanac :%-20s CSPICE :%s", name, got, want))
             got == want || @info "error kind" name got want
             @test got == want
             @test got == kind
             skind = get(DynFix.STATE_KINDS, name, kind)
-            @test neo_kind(() -> sxform(ctx2, "J2000", name, et)) ==
+            @test alm_kind(() -> sxform(ctx2, "J2000", name, et)) ==
                 df_oracle_kind(:sxform_c, "J2000", name, et) == skind
-            @test neo_kind(() -> spkezr(ctx2, 301, et, name, "LT+S", 399)) == skind
+            @test alm_kind(() -> spkezr(ctx2, 301, et, name, "LT+S", 399)) == skind
             if kind === :none
                 @test maximum(abs.(pxform(ctx2, "J2000", name, et) .- SPICE.pxform("J2000", name, et))) <= 5.0e-10
             end
@@ -544,12 +537,12 @@ group(
                 DynFix.head("DT_CLASS7", 1850132, 7) * "\\begintext\n"
         )
         SPICE.furnsh(extra); furnsh(ctx2, extra)
-        @test neo_kind(() -> pxform(ctx2, "J2000", "DT_EMPTY", et)) !== :none
+        @test alm_kind(() -> pxform(ctx2, "J2000", "DT_EMPTY", et)) !== :none
         @test df_oracle_kind(:pxform_c, "J2000", "DT_EMPTY", et) !== :none
-        k7 = neo_kind(() -> pxform(ctx2, "J2000", "DT_CLASS7", et))
+        k7 = alm_kind(() -> pxform(ctx2, "J2000", "DT_CLASS7", et))
         println(
             "  class 5 frame without a definition: Almanac :",
-            neo_kind(() -> pxform(ctx2, "J2000", "DT_EMPTY", et)), "; frame of class 7: Almanac :", k7
+            alm_kind(() -> pxform(ctx2, "J2000", "DT_EMPTY", et)), "; frame of class 7: Almanac :", k7
         )
         @test k7 !== :none
         @test df_oracle_kind(:pxform_c, "J2000", "DT_CLASS7", et) !== :none
@@ -561,14 +554,13 @@ group(
         # Both engines refuse the NaN vector with one kind (the f2c MAX of `vnorm_`).
         pdpool(ctx2, "FRAME_1850142_SEC_RA", [Inf])
         SPICE.pdpool("FRAME_1850142_SEC_RA", [Inf])
-        @test neo_kind(() -> pxform(ctx2, "J2000", "DT_INF_RA", et)) ===
+        @test alm_kind(() -> pxform(ctx2, "J2000", "DT_INF_RA", et)) ===
             df_oracle_kind(:pxform_c, "J2000", "DT_INF_RA", et) === :degeneratecase
     end
 
     @apart @testset "angle units, a switch frame with frame IDs and time strings, type and size of an item" begin
         # Forms of a definition that the kernel of `DynFix` does not use: each angle unit
-        # has its own factor in the code, and the bases of a switch frame can be frame IDs
-        # and its bounds time strings.
+        # has its own factor; switch frame bases can be frame IDs, bounds time strings.
         units = (
             ("ARCMINUTES", 600.0), ("ARCSECONDS", 36000.0), ("HOURANGLE", 1.5),
             ("MINUTEANGLE", 90.0), ("SECONDANGLE", 5400.0),
@@ -613,7 +605,7 @@ group(
         set4 = [set..., joinpath(mktempdir(), "forms.tf")]
         write(set4[end], String(take!(io)))
         oracle_load(set4)
-        c = neo_context(set4)
+        c = alm_context(set4)
         for k in eachindex(units), et in (-2.0e8, 3.0e8)
             a6 = sxform(c, "J2000", "DT_UNIT_$k", et)
             b6 = SPICE.sxform("J2000", "DT_UNIT_$k", et)
@@ -635,10 +627,10 @@ group(
                 )
             ) <= DF_DEFAULT_TOL[1]
         end
-        @test neo_kind(() -> pxform(c, "J2000", "DT_SWITCH_IDS", y("2012 JUN 01 TDB"))) ===
+        @test alm_kind(() -> pxform(c, "J2000", "DT_SWITCH_IDS", y("2012 JUN 01 TDB"))) ===
             df_oracle_kind(:pxform_c, "J2000", "DT_SWITCH_IDS", y("2012 JUN 01 TDB")) === :noframeconnect
         for (name, kind) in (("DT_BADTYPE", :badvariabletype), ("DT_BADSIZE", :badvariablesize))
-            @test neo_kind(() -> pxform(c, "J2000", name, 0.0)) ===
+            @test alm_kind(() -> pxform(c, "J2000", name, 0.0)) ===
                 df_oracle_kind(:pxform_c, "J2000", name, 0.0) === kind
         end
         # Regression: the times of a switch frame did not follow the time defaults of the
@@ -652,15 +644,15 @@ group(
                 \\begintext
                 """
         )
-        cu = neo_context([set..., fk])
+        cu = alm_context([set..., fk])
         et = str2et(cu, "2005 JAN 01 00:00:30 TDB")
         @test pxform(cu, "J2000", "DT_SWITCH_UTC", et) == pxform(cu, "J2000", "IAU_EARTH", et)
         timdef(cu, "SET", "SYSTEM", "TDB")
-        @test neo_kind(() -> pxform(cu, "J2000", "DT_SWITCH_UTC", et)) === :noframeconnect
+        @test alm_kind(() -> pxform(cu, "J2000", "DT_SWITCH_UTC", et)) === :noframeconnect
     end
 
     @apart @testset "definitions follow furnsh, unload and pool edits" begin
-        c = neo_context([Kernels.LSK, Kernels.PCK11, Kernels.DE440S])
+        c = alm_context([Kernels.LSK, Kernels.PCK11, Kernels.DE440S])
         et = 2.0e8
         @test namfrm(c, "DT_GSE") == 0
         furnsh(c, DynFix.frame_kernel())
@@ -685,13 +677,12 @@ group(
             DynFix.switch_ck_kernel(),
         ]
         oracle_load(set3)
-        c = neo_context(set3)
+        c = alm_context(set3)
         tk = CKFix.ticks_tdb()
         t0 = sct2e(c, CKFix.SC_TDB, tk[1]) - 300.0
         t1 = sct2e(c, CKFix.SC_TDB, tk[end]) + 300.0
         # CSPICE keeps the segment of the last CK search of an instrument (see
-        # `test_ck.jl`); a search far outside the coverage clears it before each oracle
-        # query.
+        # `test_ck.jl`); a search far outside the coverage clears it before each query.
         reset() = foreach(
             i -> (@assert SPICE.ckgp(i, 1.0e11, 0.0, "J2000") === nothing),
             (-77001, -77002, -77003, -77013)
@@ -706,19 +697,19 @@ group(
             for et in random_epochs(rng, 500, t0, t1)
                 reset()
                 want = df_oracle_kind(:pxform_c, "J2000", name, et)
-                got = neo_kind(() -> pxform(c, "J2000", name, et))
+                got = alm_kind(() -> pxform(c, "J2000", name, et))
                 check!(fails, got == want, "pxform error kind", name, et, want, got)
                 got === :none || (nerr += 1; continue)
                 a = pxform(c, "J2000", name, et)
                 reset()
                 push!(dp, maximum(abs.(a .- SPICE.pxform("J2000", name, et))))
                 for k in 3:-1:1
-                    neo_kind(() -> pxform(c, "J2000", bases[k], et)) === :none || continue
+                    alm_kind(() -> pxform(c, "J2000", bases[k], et)) === :none || continue
                     a == pxform(c, "J2000", bases[k], et) && (used[k] += 1; break)
                 end
                 reset()
                 wants = df_oracle_kind(:sxform_c, "J2000", name, et)
-                gots = neo_kind(() -> sxform(c, "J2000", name, et))
+                gots = alm_kind(() -> sxform(c, "J2000", name, et))
                 check!(fails, gots == wants, "sxform error kind", name, et, wants, gots)
                 gots === :none || continue
                 reset()

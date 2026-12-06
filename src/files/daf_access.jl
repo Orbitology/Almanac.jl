@@ -1,7 +1,5 @@
-# Low-level access to DAF files: open for read, array search, summaries, names, data, the
-# comment area and `getfat`. The `DAFHandle` belongs to the caller and is not safe for
-# concurrent use. `furnsh` a written file only after it is closed; a loaded map does not see
-# segments added later.
+# Low-level access to DAF files: open, search, summaries, names, data, comments, `getfat`. A
+# `DAFHandle` is not thread safe; `furnsh` a written file only after closing it.
 
 const _DAF_CRECLEN = 1000                 # characters of a comment record or name record
 const _DAF_NATIVE_LITTLE = ENDIAN_BOM == 0x04030201
@@ -9,10 +7,8 @@ const _DAF_NATIVE_BFF = _DAF_NATIVE_LITTLE ? "LTL-IEEE" : "BIG-IEEE"
 const _DAF_EOC = 0x04                     # end of the comment area
 const _DAF_EOL = 0x00                     # end of a comment line
 
-# The table of open files (`_OPEN_FILES`, in `daf.jl`) is shared by `DAFHandle` and
-# `DASHandle`. As in the file table of CSPICE (`zzddhopn`), a file that a handle has
-# open, for read or for write, cannot be opened for write again; unlike CSPICE, a file
-# that is open for write can be opened for read.
+# `DAFHandle` and `DASHandle` share the table of open files (`_OPEN_FILES`). As in CSPICE
+# (`zzddhopn`), a file open in a handle cannot be opened for write; it can be read.
 
 # `isopen` of a handle of `_OPEN_FILES`, a `DAFHandle` or a `DASHandle`, both of which
 # have the field `isopen`; the type is not known, so the call `isopen(h)` would be dynamic.

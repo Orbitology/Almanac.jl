@@ -1,7 +1,5 @@
-# SPK segments named by a file and a descriptor: `spksfs`, `spkpvn`, `spkuds` and `spksub`
-# (with `_spksNN`). A loaded file has no handle, so `spksfs` returns its path. The `_spksNN`
-# follow the C code line by line (`_cint`, `_nint`), so the new segment equals that of
-# CSPICE double for double.
+# SPK segments named by file and descriptor: `spksfs`, `spkpvn`, `spkuds`, `spksub` with
+# `_spksNN`; these follow the C code line by line (`_cint`, `_nint`).
 
 # --- Descriptors ---
 
@@ -165,10 +163,8 @@ function _spkpvn_epoch(dtype::Integer, et::Real)
 end
 
 function _spkpvn_bounds(dtype::Integer, t0::Float64, t1::Float64, e::Real)
-    # The readers of CSPICE for the types 8, 9, 12, 13, 14, 18 and 19 make this check; for
-    # the others CSPICE extrapolates, reads outside the segment or stops the process.
-    # Types 15 and 17 hold one set of elements, which CSPICE propagates to any epoch:
-    # those are evaluated as CSPICE does.
+    # Only the CSPICE readers of types 8, 9, 12, 13, 14, 18, 19 make this check; others
+    # extrapolate. Types 15 and 17 hold one element set, valid at any epoch.
     (dtype == 15 || dtype == 17 || t0 <= primal(e) <= t1) || throw(
         SpiceError(
             :timeoutofbounds, "spkpvn: request " *

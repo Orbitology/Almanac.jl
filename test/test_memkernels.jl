@@ -1,6 +1,5 @@
 # Group: kernels built in memory (`dafops`, `spkops`, `ckops`, `pckops`, `furnsh` of a
-# handle, `load_samples!`, `load_function!`). A kernel loaded from a handle must give the
-# queries of the same file to the last bit.
+# handle, `load_samples!`). A kernel loaded from a handle gives the same queries bitwise.
 
 FULL || @eval Base.Experimental.@optlevel 0
 
@@ -94,7 +93,7 @@ end
 
     @testset "queries equal the file and CSPICE" begin
         h = mem_spk!(spkops("same"))
-        mem, file = SpiceContext(), neo_context([path])
+        mem, file = SpiceContext(), alm_context([path])
         furnsh(mem, h; name = "same")
         spkcls(h)
         for body in (-1000, -1001), corr in ("NONE", "LT+S"), et in ets
@@ -168,7 +167,7 @@ end
         ck, pck = joinpath(dir, "same.bc"), joinpath(dir, "same.bpc")
         ckcls(mem_ck!(ckopn(ck, "x")))
         pckcls(mem_pck!(pckopn(pck, "x")))
-        mem, file = SpiceContext(), neo_context([ck, pck])
+        mem, file = SpiceContext(), alm_context([ck, pck])
         hc, hp = mem_ck!(ckops()), mem_pck!(pckops())
         furnsh(mem, hc; name = "ck")
         furnsh(mem, hp; name = "pck")
@@ -318,7 +317,7 @@ end
             writer(f, -1000, 399, "J2000", ets[1], ets[end], "samples", 7, states, ets)
             spkcls(f)
         end
-        file = neo_context([path])
+        file = alm_context([path])
         for form in (states, reduce(hcat, states), reduce(vcat, states))
             ctx = SpiceContext()
             load_samples!(ctx, "samples", -1000, 399, "J2000", ets, form; method = method)
@@ -347,7 +346,7 @@ end
         # Regression: epochs indexed from 0 lost the first interval of the coverage.
         c0 = SpiceContext()
         load_samples!(c0, "zero", -1000, 399, "J2000", ZeroBased(ets), states)
-        @test neo_kind(() -> spkezr(c0, -1000, ets[1] + 1.0, "J2000", "NONE", 399)) === :none
+        @test alm_kind(() -> spkezr(c0, -1000, ets[1] + 1.0, "J2000", "NONE", 399)) === :none
     end
 end
 

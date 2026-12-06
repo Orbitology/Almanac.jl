@@ -1,6 +1,5 @@
 # Illumination angles, phase angle and angular separation: `ilumin`, `illumg`, `illumf`,
-# `phaseq` and `trgsep` (with `zzgfpaq`, `zzspin` and `zzsepq`). Generic over the epoch
-# number type, but the angles need the arcsine, which `Taylor` does not have.
+# `phaseq`, `trgsep`. The angles need the arcsine, which `Taylor` lacks.
 
 """
     _geo_illum_states(ks, corr, trgcde, obscde, srccde, fixfid, spoint, et)

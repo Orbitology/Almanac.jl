@@ -1,7 +1,5 @@
-# Group: prepared queries (`state_query`, `rotation_query`, src/queries/queries.jl). A query
-# gives what `spkezr`, `spkpos`, `pxform` and `sxform` give for the same arguments, to the
-# last bit; the chain plans (src/queries/plans.jl) give the same results and errors as the
-# general path.
+# Group: prepared queries (`state_query`, `rotation_query`) give what `spkezr`, `spkpos`,
+# `pxform`, `sxform` give, bitwise; chain plans (queries/plans.jl) match the general path.
 
 using ForwardDiff
 
@@ -175,7 +173,7 @@ end
     end
 
     @testset "errors" begin
-        kind = neo_kind
+        kind = alm_kind
         @test kind(() -> state_query(ctx, "NO SUCH BODY", "J2000", "NONE", 399)) === :idcodenotfound
         @test kind(() -> state_query(ctx, -1000, "NO_FRAME", "NONE", 399)) === :unknownframe
         @test kind(() -> state_query(ctx, -1000, 1_234_567, "NONE", 399)) === :unknownframe
@@ -201,7 +199,7 @@ end
 end
 
 group("53. prepared queries on de440s and the binary PCK of the Moon", Kernels.FULL_SET_FILES...) do
-    ctx = neo_context(Kernels.full_set())
+    ctx = alm_context(Kernels.full_set())
     rng = MersenneTwister(SEED + 53)
     # Epochs inside and outside the coverage of de440s and of the binary PCK.
     epochs = [

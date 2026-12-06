@@ -1,7 +1,5 @@
-# Compare the output of the C driver of the trimmed library with the same entry points run
-# in Julia.
+# Compare the C driver output of the trimmed library with the same entry points in Julia.
 #     julia --project=test/trim test/trim/check.jl DRIVER_OUTPUT DATADIR
-# Every value must be equal to the last bit, and no entry point may fail (NaN or -Inf).
 
 using AlmanacTrimProbe: AlmanacTrimProbe as P
 

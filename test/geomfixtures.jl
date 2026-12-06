@@ -1,6 +1,5 @@
-# Fixtures of the geometry groups: direct calls into CSPICE (from the main task only), an
-# instrument kernel, Moon DSK files and synthetic bodies for the occultation cases.
-# Each call ends with `c_check`; `c_kind` gives the kind of the error.
+# Fixtures of the geometry groups: direct CSPICE calls (main task only), kernel, DSKs. Each
+# call ends with `c_check`; `c_kind` gives the error kind.
 
 isdefined(@__MODULE__, :DSKLIB) || include("dskfixtures.jl")
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")     # for `@gf_light`
@@ -391,7 +390,7 @@ const GEO_IDS = Dict("SUN" => 10, "MERCURY" => 199, "VENUS" => 299, "EARTH" => 3
 geo_epoch(rng) = (rand(rng) - 0.5) * 6.0e8
 
 "The error kinds of CSPICE and of Almanac for the same call."
-kinds(cf, nf) = (c_kind(cf), neo_kind(nf))
+kinds(cf, nf) = (c_kind(cf), alm_kind(nf))
 
 # Instrument kernel
 
@@ -570,7 +569,7 @@ function geo_moon_dsk()
         DskSpec(301, 2, 2, "IAU_MOON", 1, Float64[], full, -1.0e10, 1.0e10, 3.0, 4, rv, rp),
     ]
     path = joinpath(mktempdir(), "geo_moon.bds")
-    neo_write_dsk(path, specs; ctx = neo_context(Kernels.full_set()))
+    alm_write_dsk(path, specs; ctx = alm_context(Kernels.full_set()))
     GEO_DSK_PATH[] = path
     return path
 end
@@ -593,7 +592,7 @@ function geo_parts_dsk()
     plates = vcat(ap, [p .+ length(av) for p in bp])
     spec = DskSpec(301, 3, 2, "IAU_MOON", 1, Float64[], (-pi, pi, -pi / 2, pi / 2), -1.0e10, 1.0e10, 3.0, 4, verts, plates)
     path = joinpath(mktempdir(), "geo_parts.bds")
-    neo_write_dsk(path, [spec]; ctx = neo_context(Kernels.full_set()))
+    alm_write_dsk(path, [spec]; ctx = alm_context(Kernels.full_set()))
     GEO_PARTS_PATH[] = path
     return path
 end
@@ -606,7 +605,7 @@ geo_kernels(; dsk::Bool = false) = dsk ? [Kernels.full_set()..., geo_instrument_
 function geo_setup(; dsk::Bool = false)
     paths = geo_kernels(; dsk)
     oracle_load(paths)
-    return neo_context(paths)
+    return alm_context(paths)
 end
 
 # Shared pieces of the geometry groups
@@ -635,7 +634,7 @@ end
 "True if CSPICE and Almanac raise an error of the same kind (and of the kind `expect`, if given)."
 function same_kind(cf, nf; expect = nothing)
     kc = c_kind(cf)
-    kn = neo_kind(nf)
+    kn = alm_kind(nf)
     ok = kc !== :none && kc == kn && (expect === nothing || kn == expect)
     ok || println("  error kinds: CSPICE ", repr(kc), ", Almanac ", repr(kn), ", expected ", repr(expect))
     return ok
@@ -743,7 +742,7 @@ Moon and 1000 km off along the J2000 x axis, so that from the Earth it crosses t
 of the Moon twice a month; and the name `GEO MOON TWO` of surface 2 of the Moon.
 """
 function halfway_context(paths)
-    ctx = neo_context(paths)
+    ctx = alm_context(paths)
     add_ephemeris!(ctx, -999123, "EARTH", "J2000", -1.0e8, 1.0e8) do et
         return 0.5 .* spkgeo(ctx, 301, et, "J2000", 399)[1] .+ SVector(1000.0, 0, 0, 0, 0, 0)
     end

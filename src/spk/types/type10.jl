@@ -1,7 +1,5 @@
-# SPK type 10: two-line element sets in a generic segment, propagated with SGP4/SDP4 and
-# turned from TEME to J2000, as `spkr10.f`, `spke10.f` and `zzteme.f` of CSPICE. This is the
-# only type that needs a leap-second kernel, so `spk_eval`, which has none, cannot evaluate
-# it.
+# SPK type 10: two-line elements in a generic segment, propagated with SGP4/SDP4 and turned
+# from TEME to J2000 (`spkr10.f`, `spke10.f`, `zzteme.f`); needs a leap-second kernel.
 
 # --- the generic segment ------------------------------------------------------------------
 
@@ -42,35 +40,6 @@ end
 # --------------------------------------------------------------------------
 
 """
-    _t10_eul2xf(ang::NTuple{6,T}, a::Int, b::Int, c::Int) -> (r::Mat3{T}, dr::Mat3{T})
-
-Rotation `r = [ang[1]]_a [ang[2]]_b [ang[3]]_c` and its time derivative `dr` for the
-angle rates `ang[4:6]`, as `eul2xf`: `dr` is the product of the skew matrix of the
-angular velocity and `r`. Requires `b != a` and `b != c` (the two uses here are 3-2-3
-and 1-3-1).
-"""
-@inline function _t10_eul2xf(ang::NTuple{6, T}, a::Int, b::Int, c::Int) where {T <: Real}
-    r = _m_mxm(_m_rotate(ang[1], a), _m_mxm(_m_rotate(ang[2], b), _m_rotate(ang[3], c)))
-    l = 6 - a - b
-    d = b == a % 3 + 1 ? 1.0 : -1.0
-    sa, ca = _m_sincos(ang[1])
-    sb, cb = _m_sincos(ang[2])
-    u, v = a == c ? (cb, d * sb) : (-d * sb, cb)
-    o1 = -d * ang[4] + (-d * u) * ang[6]
-    o2 = (-d * ca) * ang[5] + (-sa * v) * ang[6]
-    o3 = sa * ang[5] + (-d * ca * v) * ang[6]
-    w = Mat3{T}(
-        ntuple(Val(9)) do k
-            i, j = (k - 1) % 3 + 1, (k - 1) ÷ 3 + 1
-            (i == l && j == b) ? o1 : (i == b && j == l) ? -o1 :
-                (i == a && j == l) ? o2 : (i == l && j == a) ? -o2 :
-                (i == b && j == a) ? o3 : (i == a && j == b) ? -o3 : zero(T)
-        end
-    )
-    return r, _m_mxm(w, r)
-end
-
-"""
     _t10_precession(et::T) -> (r, dr)
 
 Rotation from J2000 to the mean equator and equinox of date by the IAU 1976
@@ -79,7 +48,7 @@ precession, and its time derivative, as `zzeprc76`.
 @inline function _t10_precession(et::T) where {T <: Real}
     zeta, z, theta = _dyn_prec_angles(et)
     dzeta, dz, dtheta = _dyn_prec_rates(et)
-    return _t10_eul2xf((-z, theta, -zeta, -dz, dtheta, -dzeta), 3, 2, 3)
+    return _m_blocks(eul2xf(SVector(-z, theta, -zeta, -dz, dtheta, -dzeta), 3, 2, 3))
 end
 
 """
@@ -92,7 +61,7 @@ nutation, and its time derivative, as `zzenut80` with the mean obliquity of
 @inline function _t10_nutation(et::T) where {T <: Real}
     psi, eps, dpsi, deps = _dyn_wahr_rates(et)
     mob, dmob = _dyn_mobliq_state(et)
-    return _t10_eul2xf((-mob - eps, -psi, mob, -dmob - deps, -dpsi, dmob), 1, 3, 1)
+    return _m_blocks(eul2xf(SVector(-mob - eps, -psi, mob, -dmob - deps, -dpsi, dmob), 1, 3, 1))
 end
 
 """

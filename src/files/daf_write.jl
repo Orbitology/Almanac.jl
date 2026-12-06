@@ -1,7 +1,5 @@
-# Write access to DAF files: create, open for update, add arrays, change summaries and
-# names, and grow or delete the comment area, as `dafah.f` and the routines of SPICELIB, so
-# a file has the bytes of CSPICE. Files are native byte order and never shrink; an array is
-# in place before its summary, so a reader sees a valid DAF.
+# Write access to DAF files as `dafah.f` and SPICELIB, so the bytes equal CSPICE's; native
+# byte order, files never shrink, an array goes in before its summary.
 
 # --- Record output ---
 
@@ -240,10 +238,8 @@ function _daf_init!(
     filerec[89:96] = codeunits(_DAF_NATIVE_BFF)
     filerec[700:727] = _DAF_FTPSTR
     _daf_write_at!(h, filerec, 0)
-    # SPICELIB uses one character buffer for the comment records and for the first name
-    # record: the name record is blank only if there is no reserved record, and else it
-    # holds the nulls (and, for one reserved record, the end-of-comments mark) of the
-    # last comment record that was written. The same bytes are written here.
+    # SPICELIB shares one buffer for comment records and the first name record: that record
+    # is blank only with no reserved record, else it has the last comment's nulls.
     crec = resv > 0 ? zeros(UInt8, _DAF_CRECLEN) : fill(UInt8(' '), _DAF_CRECLEN)
     for recno in 2:(resv + 1)  # invariant: comment records 2 .. recno-1 are written
         crec[1] = recno == 2 ? _DAF_EOC : 0x00
@@ -471,9 +467,8 @@ function dafena(h::DAFHandle)
     narray += 1
     free = h.afree
     last = bward
-    # The records are those of `dafena`, written in another order: the name before the
-    # summary that makes the array visible, and a new summary record before the forward
-    # link to it, so that the file is a valid DAF after each write.
+    # As `dafena`, reordered so the file is a valid DAF after each write: the name before
+    # the summary that shows the array, a new summary record before the forward link to it.
     if narray < 125 ÷ ss
         _daf_write_crec!(h, bward + 1, namrec)
         _daf_write_drec!(h, bward, sumrec)

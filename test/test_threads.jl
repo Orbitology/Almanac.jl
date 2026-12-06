@@ -1,7 +1,5 @@
-# Group: thread safety by immutable snapshots; CSPICE is not called. The writer task cycles
-# one context through four load lists (base; + de430; + de430 + pck00010; + de430). Each
-# state and rotation query has exactly two valid answers, so a query that mixes two
-# snapshots gives neither.
+# Group: thread safety by immutable snapshots; CSPICE is not called. The writer cycles one
+# context through four load lists: a query has two valid answers, never a mixed one.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).
@@ -34,8 +32,8 @@ group("7. thread safety", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.PCK1
     end
 
     # Reference answers of the two snapshots, computed serially.
-    ctxA = neo_context(base)
-    ctxB = neo_context([base..., Kernels.DE430, Kernels.PCK10])
+    ctxA = alm_context(base)
+    ctxB = alm_context([base..., Kernels.DE430, Kernels.PCK10])
     stateA = [qstate(ctxA, i) for i in 1:nq]
     stateB = [qstate(ctxB, i) for i in 1:nq]
     rotA = [qrot(ctxA, i) for i in 1:nq]
@@ -65,7 +63,7 @@ group("7. thread safety", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.PCK1
     end
 
     @apart @testset "queries during furnsh and unload see one valid snapshot" begin
-        ctx = neo_context(base)
+        ctx = alm_context(base)
         stop = Threads.Atomic{Bool}(false)
         cycles = Threads.Atomic{Int}(0)
         writer = Threads.@spawn begin
@@ -146,7 +144,7 @@ group("7. thread safety", Kernels.FULL_SET_FILES..., Kernels.DE430, Kernels.PCK1
             answers[k] = [spkezr(c, 301, et, "J2000", "NONE", 10) for et in epochs]
             kclear(c)
         end
-        only440 = neo_context([Kernels.DE440S]); only430 = neo_context([Kernels.DE430])
+        only440 = alm_context([Kernels.DE440S]); only430 = alm_context([Kernels.DE430])
         a = [spkezr(only440, 301, et, "J2000", "NONE", 10) for et in epochs]
         b = [spkezr(only430, 301, et, "J2000", "NONE", 10) for et in epochs]
         @test all(answers[k] == (isodd(k) ? a : b) for k in 1:16)

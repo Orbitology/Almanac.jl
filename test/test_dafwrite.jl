@@ -230,7 +230,7 @@ end
 # File comparison
 
 "Everything in the DAF `path` as Almanac reads it: summaries, names, arrays, comments, file record."
-function neo_dump(path::AbstractString)
+function alm_dump(path::AbstractString)
     h = dafopr(path)
     try
         nd, ni, ifname, fward, bward, free = dafrfr(h)
@@ -250,7 +250,7 @@ function neo_dump(path::AbstractString)
     end
 end
 
-"Everything in the DAF `path` as CSPICE reads it (same layout as `neo_dump`)."
+"Everything in the DAF `path` as CSPICE reads it (same layout as `alm_dump`)."
 function c_dump(path::AbstractString)
     h = SPICE.dafopr(path)
     try
@@ -325,7 +325,7 @@ byte for byte, but for the pad of the summaries (`padless`).
 """
 function compare_files(pc::AbstractString, pn::AbstractString)
     ref = c_dump(pc)
-    others = (c_dump(pn), neo_dump(pc), neo_dump(pn))
+    others = (c_dump(pn), alm_dump(pc), alm_dump(pn))
     return (
         nseg = length(ref.sums), words = sum(length, ref.data; init = 0),
         badwords = sum(o -> bit_mismatches(ref.data, o.data), others),
@@ -415,7 +415,7 @@ Base.merge(a::SegArgs, b::NamedTuple) = SegArgs(merge(getfield(a, :nt), b))
 
 """
 One writer under test. `gen(rng, k)` gives valid arguments for segment number `k` of a
-file as a named tuple; `neo` and `cspice` write them; `bad(a)` lists invalid variants
+file as a named tuple; `alm` and `cspice` write them; `bad(a)` lists invalid variants
 of the arguments `a` as `(label, arguments, kind, both)`, where `both` says that CSPICE
 rejects the variant too (false for a check that only the Julia interface has).
 """
@@ -423,12 +423,12 @@ struct WriterCase
     name::String
     kind::Symbol
     gen::Function
-    neo::Function
+    alm::Function
     cspice::Function
     bad::Function
     # `gen` gives a named tuple; the case hands it out as `SegArgs`.
-    WriterCase(name, kind, gen, neo, cspice, bad) =
-        new(name, kind, (rng, k) -> SegArgs(gen(rng, k)), neo, cspice, bad)
+    WriterCase(name, kind, gen, alm, cspice, bad) =
+        new(name, kind, (rng, k) -> SegArgs(gen(rng, k)), alm, cspice, bad)
 end
 
 """
@@ -740,9 +740,8 @@ bad_w15(a) = Any[
     ("zero periapsis vector", merge(a, (pa = zeros(3),)), :badvector, true),
     ("zero central pole", merge(a, (pv = zeros(3),)), :badvector, true),
     ("negative radius", merge(a, (radius = -1.0,)), :badradius, true),
-    # `spkw15` compares the dot product of the unit vectors with 1e-5 (spkw15.c, line 463);
-    # the variant is built from the unit vectors, because the scaled vectors with the factor
-    # 1e-3 give 1e-5, on the limit.
+    # `spkw15` compares the unit-vector dot product with 1e-5 (spkw15.c, line 463); the
+    # variant uses unit vectors: scaled ones with the factor 1e-3 give 1e-5, on the limit.
     (
         "pole not orthogonal to periapsis", merge(a, (pa = normalize(a.tp) .+ 0.1 .* normalize(a.pa),)),
         :badinitstate, true,
@@ -831,10 +830,8 @@ function gen_w19(rng, k; nintvl::Integer = rand(rng, 1:4))
         sub = rand(rng, 0:2)
         deg = sub == 1 ? rand(rng, 1:2:27) : rand(rng, (3, 7, 11, 15, 19, 23, 27))
         ep = inc_epochs(rng, n; t0 = ivlbds[end] - (rand(rng) < 0.5 ? 0.0 : 5.0))
-        # The first epoch can be 5 s before the start of the interval and a step can be 1 s,
-        # so a short mini-segment can end before its interval starts; `spkw19` requires
-        # strictly increasing interval bounds (SPICE(BOUNDSOUTOFORDER)), so such epochs are
-        # drawn again.
+        # A 5 s offset and 1 s step can end a mini-segment before its interval starts, but
+        # `spkw19` needs increasing interval bounds: such epochs are redrawn.
         while ep[end] - 0.5 <= ivlbds[end]
             ep = inc_epochs(rng, n; t0 = ivlbds[end] - (rand(rng) < 0.5 ? 0.0 : 5.0))
         end
@@ -1464,11 +1461,11 @@ const WRITER_CASES = WriterCase[
 "The writer case with the name `name`."
 writer_case(name::AbstractString) = WRITER_CASES[findfirst(c -> c.name == name, WRITER_CASES)]
 
-neo_open(kind::Symbol, path, ifname, ncomch = 0) = kind === :spk ? spkopn(path, ifname, ncomch) :
+alm_open(kind::Symbol, path, ifname, ncomch = 0) = kind === :spk ? spkopn(path, ifname, ncomch) :
     kind === :ck ? ckopn(path, ifname, ncomch) : pckopn(path, ifname, ncomch)
 c_open(kind::Symbol, path, ifname, ncomch = 0) = kind === :spk ? SPICE.spkopn(path, ifname, ncomch) :
     kind === :ck ? SPICE.ckopn(path, ifname, ncomch) : SPICE.pckopn(path, ifname, ncomch)
-neo_close(kind::Symbol, h) = kind === :spk ? spkcls(h) : kind === :ck ? ckcls(h) : pckcls(h)
+alm_close(kind::Symbol, h) = kind === :spk ? spkcls(h) : kind === :ck ? ckcls(h) : pckcls(h)
 c_close(kind::Symbol, h) = kind === :spk ? SPICE.spkcls(h) : kind === :ck ? SPICE.ckcls(h) : SPICE.pckcls(h)
 "File name extension and file type (as `getfat` gives it) of the kernel kind `kind`."
 kind_ext(kind::Symbol) = kind === :spk ? ".bsp" : kind === :ck ? ".bc" : ".bpc"
@@ -1486,10 +1483,10 @@ function write_both(
     comments === nothing || SPICE.dafac(hc, comments)
     foreach(a -> c.cspice(hc, a), segs)
     c_close(c.kind, hc)
-    hn = neo_open(c.kind, pn, "IFNAME " * tag, ncomch)
+    hn = alm_open(c.kind, pn, "IFNAME " * tag, ncomch)
     comments === nothing || dafac(hn, comments)
-    foreach(a -> c.neo(hn, a), segs)
-    neo_close(c.kind, hn)
+    foreach(a -> c.alm(hn, a), segs)
+    alm_close(c.kind, hn)
     return pc, pn
 end
 
@@ -1736,7 +1733,7 @@ group("9. DAF access, SPK and CK writers") do
             )
             p = joinpath(dir, "forms_$i.bsp")
             h = spkopn(p, "FORMS")
-            c.neo(h, merge(a, (states = states, epochs = i == 2 ? view(a.epochs, :) : a.epochs, frame = i == 3 ? 1 : "J2000")))
+            c.alm(h, merge(a, (states = states, epochs = i == 2 ? view(a.epochs, :) : a.epochs, frame = i == 3 ? 1 : "J2000")))
             spkcls(h)
             push!(paths, p)
         end
@@ -1758,12 +1755,12 @@ group("9. DAF access, SPK and CK writers") do
             \\begintext
             """
         )
-        ctx = neo_context([fk])
+        ctx = alm_context([fk])
         p = joinpath(dir, "frame_ctx.bsp")
         h = spkopn(p, "FRAME")
         b = merge(a, (frame = "WRITER_TEST_FRAME",))
         # Not in the default context
-        @test throws_kind(() -> c.neo(h, b), :invalidrefframe)
+        @test throws_kind(() -> c.alm(h, b), :invalidrefframe)
         # The writers without a context are compared above; these calls give the context
         # first.
         spkw13(ctx, h, b.body, b.center, b.frame, b.first, b.last, b.segid, b.degree, b.states, b.epochs)
@@ -1772,7 +1769,7 @@ group("9. DAF access, SPK and CK writers") do
             b.degree, b.states, b.epochs
         )
         spkcls(h)
-        d = neo_dump(p)
+        d = alm_dump(p)
         @test [s[2][3] for s in d.sums] == [1977001, 1977001]
         SPICE.furnsh(fk)
         pc = joinpath(dir, "frame_ctx_c.bsp")
@@ -1791,14 +1788,14 @@ group("9. DAF access, SPK and CK writers") do
         ckw03(h, 5.0, 5.0, -77001, "J2000", "one record, nothing", [5.0], [q1], nothing, [5.0])
         ckw01(h, 5.0, 5.0, -77001, "J2000", "one record, one vector", [5.0], [q1], [zeros(3)])
         ckcls(h)
-        @test [s[2][4] for s in neo_dump(p1).sums] == [0, 0, 1]
+        @test [s[2][4] for s in alm_dump(p1).sums] == [0, 0, 1]
         # Only the writers that call `spkpds` in CSPICE reject the barycenter as body and
         # a body equal to its center (`bad_pds`); `spkw02` is one of those that accept them.
         c2 = writer_case("spkw02")
         pc2, pn2 = write_both(c2, dir, "body_is_center", [merge(c2.gen(rng, 1), (body = 0, center = 0))])
         @test read(pc2) == read(pn2)
         # Regression: a segment type outside 32 bits is :badarg, not :unknownspktype.
-        @test neo_kind(() -> spkpds(-1, 399, "J2000", 2^32 + 2, 0.0, 1.0)) === :badarg
+        @test alm_kind(() -> spkpds(-1, 399, "J2000", 2^32 + 2, 0.0, 1.0)) === :badarg
     end
 
     @apart @testset "writers: every input check" begin
@@ -1806,8 +1803,7 @@ group("9. DAF access, SPK and CK writers") do
             @testset "$(c.name)" begin
                 a = c.gen(rng, 1)
                 # A case with at least three records, so that every variant can be built;
-                # the writers of types 8 and 12 have no epoch vector, so their record count
-                # is the column count of `states`.
+                # types 8 and 12 have no epoch vector: the record count is the column count.
                 while !all(v -> !(v isa AbstractVector{Float64}) || length(v) >= 3, values(a)) ||
                         (hasproperty(a, :states) && size(a.states, 2) < 3) ||
                         (hasproperty(a, :starts) && length(a.starts) < 2)
@@ -1817,13 +1813,13 @@ group("9. DAF access, SPK and CK writers") do
                 pn = joinpath(dir, "bad_n_$(c.name)$ext")
                 pc = joinpath(dir, "bad_c_$(c.name)$ext")
                 pref = joinpath(dir, "bad_ref_$(c.name)$ext")
-                hn = neo_open(c.kind, pn, "BAD")
+                hn = alm_open(c.kind, pn, "BAD")
                 hc = c_open(c.kind, pc, "BAD")
                 variants = c.bad(a)
                 @test length(variants) >= 8
                 for (label, b, kind, both) in variants
                     kind === :none && continue
-                    ok = throws_kind(() -> c.neo(hn, b), kind)
+                    ok = throws_kind(() -> c.alm(hn, b), kind)
                     ok || @info "input check failed" writer = c.name variant = label expected = kind
                     @test ok
                     if both
@@ -1834,20 +1830,20 @@ group("9. DAF access, SPK and CK writers") do
                 end
                 # A rejected call leaves nothing in the file: the file with the rejected
                 # calls and one valid segment is the file with the valid segment only.
-                c.neo(hn, a)
-                neo_close(c.kind, hn)
+                c.alm(hn, a)
+                alm_close(c.kind, hn)
                 c.cspice(hc, a)
                 c_close(c.kind, hc)
-                href = neo_open(c.kind, pref, "BAD")
-                c.neo(href, a)
-                neo_close(c.kind, href)
+                href = alm_open(c.kind, pref, "BAD")
+                c.alm(href, a)
+                alm_close(c.kind, href)
                 @test read(pn) == read(pref)
                 @test padless(pn) == padless(pc)
                 # A read handle and a closed handle are rejected.
                 hr = dafopr(pn)
-                @test throws_kind(() -> c.neo(hr, a), :dafinvalidaccess)
+                @test throws_kind(() -> c.alm(hr, a), :dafinvalidaccess)
                 dafcls(hr)
-                @test throws_kind(() -> c.neo(hr, a), :dafnosuchhandle)
+                @test throws_kind(() -> c.alm(hr, a), :dafnosuchhandle)
                 @test read(pn) == read(pref)
             end
         end
@@ -1877,10 +1873,8 @@ group("9. DAF access, SPK and CK writers") do
         @test padless(pn) == padless(pc)
     end
 
-    # The sign check of the Hermite quaternions of `ckw06` scales first, as
-    # `vdistg_` does, because sums of squares underflow at magnitude 1e-200; CSPICE finds
-    # (-1e-200, 0, 0, 0) farther from (1e-200, 0, 0, 0) than its negative. Own random
-    # stream.
+    # The `ckw06` Hermite sign check scales first, as `vdistg_` does (squares underflow at
+    # 1e-200); CSPICE finds (-1e-200,0,0,0) farther from (1e-200,0,0,0) than its negative.
     @apart @testset "ckw06: the sign check of tiny quaternions" begin
         r2 = MersenneTwister(SEED + 1207)
         a = gen_ckw06(r2, 1; nmini = 1)
@@ -1895,7 +1889,7 @@ group("9. DAF access, SPK and CK writers") do
         hn = ckopn(joinpath(dir, "quatsign_n.bc"), "Q", 0)
         hc = SPICE.ckopn(joinpath(dir, "quatsign_c.bc"), "Q", 0)
         try
-            @test throws_kind(() -> writer_case("ckw06").neo(hn, b), :badquatsign)
+            @test throws_kind(() -> writer_case("ckw06").alm(hn, b), :badquatsign)
             c_ckw06(hc, b; check = false)
             @test cspice_kind() === :badquatsign
         finally
@@ -1907,7 +1901,7 @@ group("9. DAF access, SPK and CK writers") do
     @apart @testset "spk14: the writer object" begin
         a = writer_case("spk14").gen(rng, 3)
         p = joinpath(dir, "w14_object.bsp")
-        h = neo_open(:spk, p, "W14")
+        h = alm_open(:spk, p, "W14")
         # Regression: a degree outside 32 bits gave a BoundsError at the first spk14a.
         @test throws_kind(() -> spk14b(h, a.segid, a.body, a.center, a.frame, a.first, a.last, 2^62), :badarg)
         w = spk14b(h, a.segid, a.body, a.center, a.frame, a.first, a.last, a.degree)
@@ -1920,9 +1914,9 @@ group("9. DAF access, SPK and CK writers") do
         @test occursin("ended", sprint(show, w))
         @test throws_kind(() -> spk14e(w), :segmentnotopen)
         @test throws_kind(() -> spk14a(w, a.coeffs, a.epochs), :segmentnotopen)
-        neo_close(:spk, h)
+        alm_close(:spk, h)
         # The segment that was written gives the series of its records.
-        ctx = neo_context([p])
+        ctx = alm_context([p])
         i = length(a.epochs)
         mid, rad = a.coeffs[1, i], a.coeffs[2, i]
         st = spkgeo(ctx, a.body, mid, a.frame, a.center)[1]
@@ -1936,7 +1930,7 @@ group("9. DAF access, SPK and CK writers") do
     @apart @testset "ckw04 and pck03: the writer objects" begin
         a = writer_case("ckw04").gen(rng, 3)
         p = joinpath(dir, "ck04_object.bc")
-        h = neo_open(:ck, p, "C04")
+        h = alm_open(:ck, p, "C04")
         w = ckw04b(h, a.begtim, a.inst, a.ref, a.avflag, a.segid)
         @test occursin("0 records", sprint(show, w))
         # The input arrays stay as they were (`ckw04a_` changes them).
@@ -1950,7 +1944,7 @@ group("9. DAF access, SPK and CK writers") do
         @test occursin("ended", sprint(show, w))
         @test throws_kind(() -> ckw04e(w, a.endtim), :segmentnotopen)
         @test throws_kind(() -> ckw04a(w, a.pktsiz, a.pktdat, a.sclkdp), :segmentnotopen)
-        neo_close(:ck, h)
+        alm_close(:ck, h)
         # The records read back as they went in, through the record readers.
         h = dafopr(p)
         dafbfs(h)
@@ -1967,7 +1961,7 @@ group("9. DAF access, SPK and CK writers") do
         dafcls(h)
         b = writer_case("pck03").gen(rng, 1)
         p = joinpath(dir, "pck03_object.bpc")
-        h = neo_open(:pck, p, "P03")
+        h = alm_open(:pck, p, "P03")
         w = pck03b(h, b.segid, b.clssid, b.frame, b.first, b.last, b.degree)
         @test throws_kind(() -> pck03a(w, 0, Float64[], Float64[]), :invalidargument)
         @test occursin("0 records", sprint(show, w))
@@ -1976,14 +1970,12 @@ group("9. DAF access, SPK and CK writers") do
         @test occursin("ended", sprint(show, w))
         @test throws_kind(() -> pck03e(w), :segmentnotopen)
         @test throws_kind(() -> pck03a(w, b.coeffs, b.epochs), :segmentnotopen)
-        neo_close(:pck, h)
+        alm_close(:pck, h)
     end
 
     @apart @testset "ckw04a: several packets in one call" begin
-        # CSPICE defect: `ckw04a_` packs the packets of one call in place and copies the
-        # midpoint and radius of packet k >= 2 after the coefficients overwrote them.
-        # Almanac stores what the caller gave; with one packet per call both write the same
-        # file.
+        # CSPICE defect: `ckw04a_` packs a call's packets in place and overwrites the
+        # midpoint and radius of packet k >= 2. Almanac stores what the caller gave.
         a = writer_case("ckw04").gen(rng, 1)
         while length(a.sclkdp) < 2
             a = writer_case("ckw04").gen(rng, 1)
@@ -1994,9 +1986,9 @@ group("9. DAF access, SPK and CK writers") do
         hc = c_open(:ck, pc, "ONE CALL")
         c_ckw04(hc, a; ranges = [eachindex(a.sclkdp)])
         c_close(:ck, hc)
-        hn = neo_open(:ck, pn, "ONE CALL")
+        hn = alm_open(:ck, pn, "ONE CALL")
         n_ckw04(hn, a)
-        neo_close(:ck, hn)
+        alm_close(:ck, hn)
         function bounds(path)
             h = dafopr(path)
             dafbfs(h)
@@ -2018,8 +2010,7 @@ group("9. DAF access, SPK and CK writers") do
         c13 = writer_case("spkw13")
         c03 = writer_case("ckw03")
         # A summary record holds 25 summaries. Default run: a full record, one summary in
-        # the second record and one in the third; the CK files have the same summary format,
-        # so one count shows that `ckcls` closes such a file.
+        # the second and third; CK files share the format, so one count covers `ckcls`.
         plan = FULL ? ((c13, (24, 25, 26, 50, 51, 77)), (c03, (25, 26, 60))) : ((c13, (25, 26, 51)), (c03, (26,)))
         for (c, counts) in plan
             for nseg in counts
@@ -2050,10 +2041,10 @@ group("9. DAF access, SPK and CK writers") do
         pcn, pnc = write_both(c13, dir, "append_part", segs[1:23])
         # CSPICE began the file, Almanac appends
         hn = spkopa(pcn)
-        foreach(a -> c13.neo(hn, a), segs[24:40])
+        foreach(a -> c13.alm(hn, a), segs[24:40])
         spkcls(hn)
         hn = dafopw(pcn)
-        foreach(a -> c13.neo(hn, a), segs[41:57])
+        foreach(a -> c13.alm(hn, a), segs[41:57])
         dafcls(hn)
         # Almanac began the file, CSPICE appends
         hc = SPICE.spkopa(pnc)
@@ -2106,7 +2097,7 @@ group("9. DAF access, SPK and CK writers") do
             SPICE.dafcls(hc)
             hn = spkopn(pn, "COMMENTS", ncomch)
             isempty(before) || dafac(hn, before)
-            foreach(a -> c.neo(hn, a), segs)
+            foreach(a -> c.alm(hn, a), segs)
             dafac(hn, after)
             spkcls(hn)
             hn = dafopw(pn)
@@ -2117,12 +2108,11 @@ group("9. DAF access, SPK and CK writers") do
             r = compare_files(pc, pn)
             @test files_agree(r)
             @test r.nseg == length(segs)
-            @test neo_dump(pn).comments == stored([before; after; last])
+            @test alm_dump(pn).comments == stored([before; after; last])
             nfiles += 1
             nbytes += r.bytes
             # Regression: a line that ends at character 1000 left stale text after the mark.
-            # The 24 bytes after the 1000 characters of a record are left out: CSPICE leaves
-            # whatever its buffer held there.
+            # The 24 bytes after the 1000 characters of a record are left out.
             comrecs(path) = (
                 b = read(path); fward = Int(reinterpret(Int32, b[77:80])[1]);
                 [b[((r - 1) * 1024 + 1):((r - 1) * 1024 + 1000)] for r in 2:(fward - 1)]
@@ -2137,7 +2127,7 @@ group("9. DAF access, SPK and CK writers") do
             dafcls(hn)
             r2 = compare_files(pc, pn)
             @test files_agree(r2)
-            @test length(r2.nseg == length(segs) ? neo_dump(pc).comments : String[]) ==
+            @test length(r2.nseg == length(segs) ? alm_dump(pc).comments : String[]) ==
                 length(before) + length(after) + length(last) + 2
             ets = [[0.0, 14.5, 29.0] for _ in segs]
             @test isequal(c_read_spk(pc, segs, ets), c_read_spk(pn, segs, ets))
@@ -2183,9 +2173,8 @@ group("9. DAF access, SPK and CK writers") do
     end
 
     @apart @testset "empty files, open and close" begin
-        # The reserved comment records are the layout branch: none, one, two. The CK file
-        # differs from the SPK file in the identification word only, the binary PCK file
-        # also in the summary size.
+        # The reserved comment records are the layout branch: none, one, two. CK files
+        # differ from SPK files in the ID word only, the binary PCK also in summary size.
         plan = FULL ? [(k, n) for k in (:spk, :ck, :pck) for n in (0, 1, 1000, 1001, 5000)] :
             [(:spk, 0), (:spk, 1000), (:spk, 1001), (:ck, 0), (:pck, 1001)]
         for (kind, ncomch) in plan
@@ -2194,16 +2183,16 @@ group("9. DAF access, SPK and CK writers") do
             pn = joinpath(dir, "empty_n_$(kind)_$ncomch$ext")
             hc = c_open(kind, pc, "EMPTY FILE", ncomch)
             SPICE.dafcls(hc)
-            hn = neo_open(kind, pn, "EMPTY FILE", ncomch)
+            hn = alm_open(kind, pn, "EMPTY FILE", ncomch)
             @test isopen(hn)
-            @test throws_kind(() -> neo_close(kind, hn), :nosegmentsfound)
+            @test throws_kind(() -> alm_close(kind, hn), :nosegmentsfound)
             @test isopen(hn)
             dafcls(hn)
             @test !isopen(hn)
             dafcls(hn)                                         # a second close does nothing
             @test read(pc) == read(pn)
             @test getfat(pn) == SPICE.getfat(pn) == ("DAF", kind_type(kind))
-            @test throws_kind(() -> neo_open(kind, pn, "EXISTS", 0), :fileopenfail)
+            @test throws_kind(() -> alm_open(kind, pn, "EXISTS", 0), :fileopenfail)
             # The existing file is not touched
             @test read(pc) == read(pn)
             @test_throws SPICE.SpiceError c_open(kind, pc, "EXISTS", 0)
@@ -2259,26 +2248,24 @@ group("9. DAF access, SPK and CK writers") do
                 ),
             ),
         )
-        for (neo, c) in openers, p in ("", "  ")
-            @test neo_kind(() -> neo(p)) === c_kind(() -> c(p))
+        for (alm, c) in openers, p in ("", "  ")
+            @test alm_kind(() -> alm(p)) === c_kind(() -> c(p))
         end
-        # A DAF or DAS file that the process may not read gives FILEOPENFAILED,
-        # as dafopr_c and dasopr_c do, and not a SystemError. CSPICE opens a read-only file
-        # for write (the f2c library falls back to read) and fails at the first write;
-        # Almanac refuses at the open (cspice_defects.md).
+        # An unreadable DAF or DAS file gives FILEOPENFAILED, as `dafopr_c` does, not a
+        # SystemError. CSPICE opens a read-only file for write and fails at the first write.
         if !Sys.iswindows() && ccall(:geteuid, Cuint, ()) != 0
             pdaf, pdas = joinpath(dir, "perm.bsp"), joinpath(dir, "perm.das")
             dafcls(dafonw(pdaf, "SPK", 2, 6, "X", 0))
             dascls(dasonw(pdas, "TEST", "X", 0))
-            for (p, (rneo, rc), (wneo, wc)) in ((pdaf, openers[1], openers[2]), (pdas, openers[3], openers[4]))
+            for (p, (ralm, rc), (walm, wc)) in ((pdaf, openers[1], openers[2]), (pdas, openers[3], openers[4]))
                 chmod(p, 0o000)
-                @test neo_kind(() -> rneo(p)) === c_kind(() -> rc(p)) === :fileopenfailed
+                @test alm_kind(() -> ralm(p)) === c_kind(() -> rc(p)) === :fileopenfailed
                 # furnsh and getfat (openers 10 and last)
-                for (neo, c) in (openers[10], openers[end])
-                    @test neo_kind(() -> neo(p)) === c_kind(() -> c(p)) === :fileopenfailed
+                for (alm, c) in (openers[10], openers[end])
+                    @test alm_kind(() -> alm(p)) === c_kind(() -> c(p)) === :fileopenfailed
                 end
                 chmod(p, 0o444)
-                @test neo_kind(() -> wneo(p)) === :fileopenfail
+                @test alm_kind(() -> walm(p)) === :fileopenfail
                 @test c_kind(() -> wc(p)) === :none
                 # Closes CSPICE's handle
                 ccall((:kclear_c, SPICE.libcspice), Cvoid, ())
@@ -2286,8 +2273,8 @@ group("9. DAF access, SPK and CK writers") do
             ptxt = joinpath(dir, "perm.tls")
             write(ptxt, "KPL/LSK\n\\begindata\nPERM_X = 1\n\\begintext\n")
             chmod(ptxt, 0o000)
-            for (neo, c) in (openers[10], openers[11])           # furnsh, ldpool
-                @test neo_kind(() -> neo(ptxt)) === c_kind(() -> c(ptxt)) === :fileopenfailed
+            for (alm, c) in (openers[10], openers[11])           # furnsh, ldpool
+                @test alm_kind(() -> alm(ptxt)) === c_kind(() -> c(ptxt)) === :fileopenfailed
             end
         end
         # Shorter than one record
@@ -2508,7 +2495,7 @@ group("9. DAF access, SPK and CK writers") do
         end
         r = compare_files(pc, pn)
         @test files_agree(r) && r.bytes && r.nseg == 31
-        @test count(startswith("RENAMED"), neo_dump(pn).names) == 11
+        @test count(startswith("RENAMED"), alm_dump(pn).names) == 11
 
         # The generic array calls with another summary format (ND = 3, NI = 5).
         pg = joinpath(dir, "generic.daf")
@@ -2528,7 +2515,7 @@ group("9. DAF access, SPK and CK writers") do
         dafbna(hg, dafps([9, 9, 9.0], [9, 9, 9, 0, 0]), "ABANDONED")   # begun, never ended
         dafada(hg, [1.0, 2.0, 3.0])
         dafcls(hg)
-        d = neo_dump(pg)
+        d = alm_dump(pg)
         cd = c_dump(pg)
         @test length(d.sums) == 28 && d.names[9] == "ARRAY 2 OF ROUND 2"
         @test d.data == repeat(arrays, 4)
@@ -2539,8 +2526,8 @@ group("9. DAF access, SPK and CK writers") do
         # A file of the other byte order can be read and cannot be written.
         po = write_other_endian(pn, joinpath(dir, "other_endian.bsp"))
         @test getfat(po) == SPICE.getfat(po) == ("DAF", "SPK")
-        dn = neo_dump(pn)
-        dother = neo_dump(po)
+        dn = alm_dump(pn)
+        dother = alm_dump(po)
         cother = c_dump(po)
         @test same_sums(dn.sums, dother.sums) && dn.names == dother.names && dn.comments == dother.comments
         @test bit_mismatches(dn.data, dother.data) == 0 && dn.record == dother.record
@@ -2561,12 +2548,11 @@ group("9. DAF access, SPK and CK writers") do
         write(pd, damaged)
         @test throws_kind(() -> dafopr(pd), :ftpxfererror)
         @test_throws SPICE.SpiceError SPICE.dafopr(pd)
-        # A file from before N0050 has zeros in place of the binary file format: the byte
-        # order follows from NI, as in `zzddhppf`. Such a file can also have the old ID word
-        # `NAIF/DAF`.
+        # A file from before N0050 has zeros for the binary file format, so the byte order
+        # follows from NI (`zzddhppf`); it can also have the old ID word `NAIF/DAF`.
         (lo, hi), (body, center) = dn.sums[1][1], dn.sums[1][2]
         et = (lo + hi) / 2
-        want = spkgeo(neo_context([pn]), body, et, "J2000", center)
+        want = spkgeo(alm_context([pn]), body, et, "J2000", center)
         for (src, tag) in ((pn, "native"), (po, "other"))
             bytes = read(src)
             bytes[89:96] .= 0x00
@@ -2574,21 +2560,19 @@ group("9. DAF access, SPK and CK writers") do
             pz = joinpath(dir, "no_bff_$tag.bsp")
             write(pz, bytes)
             @test getfat(pz) == SPICE.getfat(pz)
-            @test spkgeo(neo_context([pz]), body, et, "J2000", center) == want
+            @test spkgeo(alm_context([pz]), body, et, "J2000", center) == want
             SPICE.furnsh(pz)
             try
                 @test SPICE.spkgeo(body, et, "J2000", center)[1] ≈ want[1] rtol = 1.0e-15
                 # The name of a file of the other byte order without the string
                 # equals that of CSPICE.
-                @test spksfs(neo_context([pz]), body, et)[3] == SPICE.spksfs(body, et)[3]
+                @test spksfs(alm_context([pz]), body, et)[3] == SPICE.spksfs(body, et)[3]
             finally
                 SPICE.unload(pz)
             end
         end
-        # `zzckspk` on the first summary of an old file with NI = 6, past the first three
-        # tests (angvel 1, center not 0). Size 10: no SPK type 1 record fits (`zzsizeok`),
-        # so CK. Size 73: not a CK type 2 size, so SPK. Size 3313 (3 CK directory values):
-        # the doubles at `last - 3` and the next decide, CK if they decrease.
+        # `zzckspk` on an old file with NI = 6: size 10 is CK (no SPK type 1 record fits),
+        # 73 is SPK, 3313 (3 CK directory values) is CK if the last doubles fall.
         ckspk_word(w) = a -> w[a]
         ckspk_ic(first, last) = Int32.((1, 1, 2, 1, first, last))
         @test Almanac._daf_ckspk(ckspk_word(Dict{Int, Float64}()), ckspk_ic(1, 10)) === :CK
@@ -2611,12 +2595,11 @@ group("9. DAF access, SPK and CK writers") do
             bytes = read(p)
             bytes[1:8] = codeunits("NAIF/DAF")
             write(p, bytes)
-            @test throws_kind(() -> neo_context([p]), :unknownkerneltype)
+            @test throws_kind(() -> alm_context([p]), :unknownkerneltype)
             @test_throws SPICE.SpiceError SPICE.furnsh(p)
         end
-        # `furnsh` takes the type of an old file from the same `zzckspk` test
-        # as `getfat`: with `ic[5] > ic[6]` the size test fails, so CK. Almanac refuses
-        # the reversed addresses at the load, where CSPICE loads the file (conventions.md).
+        # `furnsh` types an old file as `getfat` does (`zzckspk`): `ic[5] > ic[6]` fails the
+        # size test. Almanac refuses the reversed addresses at load, CSPICE loads.
         p = joinpath(dir, "old_ck.bin")
         h = spkopn(p, "X", 0)
         spkw08(h, 1000, 10, "J2000", 0.0, 9.0, "S", 3, [Float64[i, 0, 0, 0, 0, 0] for i in 1:10], 0.0, 1.0)
@@ -2634,7 +2617,7 @@ group("9. DAF access, SPK and CK writers") do
         nwords = length(bytes) ÷ 8
         @test getfat(p) == SPICE.getfat(p) == ("DAF", "CK")
         @test Almanac._daf_ckspk(zeros(nwords), Tuple(ic), nwords) === :CK
-        @test throws_kind(() -> neo_context([p]), :baddaf)
+        @test throws_kind(() -> alm_context([p]), :baddaf)
         # The type test reads a word of a record that the file does not hold in full as 0,
         # as `dafgda` of CSPICE. 1.0 at address 594 (`nspk`) makes the file an SPK.
         function old_with(ic5, ic6, tail)
@@ -2655,7 +2638,7 @@ group("9. DAF access, SPK and CK writers") do
         end
         old_with(522, 594, Float64[])
         # CSPICE loads it (conventions.md)
-        @test throws_kind(() -> neo_context([p]), :baddaf)
+        @test throws_kind(() -> alm_context([p]), :baddaf)
         # An address below 1 is `:dafnegaddr` of `dafgda`, as in CSPICE.
         c = old_with(-100, -28, Float64[])
         @test throws_kind(() -> Almanac._daf_ckspk(zeros(nwords), c, nwords), :dafnegaddr)
@@ -2690,7 +2673,7 @@ group("9. DAF access, SPK and CK writers") do
         b = read(pnip)
         b[1:8] = codeunits("NAIF/NIP")
         write(pnip, b)
-        @test spkezr(neo_context([pnip]), 1000, 4.5, "J2000", "NONE", 10)[1] isa SVector{6, Float64}
+        @test spkezr(alm_context([pnip]), 1000, 4.5, "J2000", "NONE", 10)[1] isa SVector{6, Float64}
         # Regression: of a file under 12 bytes only the first line counts, as in CSPICE.
         pshort = joinpath(dir, "short_two_lines.txt")
         write(pshort, " \nDAF/SPK")
@@ -2701,7 +2684,7 @@ group("9. DAF access, SPK and CK writers") do
         bytes = read(pe)
         bytes[89:96] .= 0x00
         write(pe, bytes)
-        @test throws_kind(() -> neo_context([pe]), :unknownbff)
+        @test throws_kind(() -> alm_context([pe]), :unknownbff)
         @test throws_kind(() -> dafopr(pe), :unknownbff)
     end
 
@@ -2785,12 +2768,12 @@ group("9. DAF access, SPK and CK writers") do
         spk1 = joinpath(dir, "loaded_1.bsp")
         h = spkopn(spk1, "LOADED 1", 500)
         dafac(h, ["type 2 and type 3 segments for furnsh"])
-        c2.neo(h, seg2)
-        c3.neo(h, seg3)
+        c2.alm(h, seg2)
+        c3.alm(h, seg3)
         spkcls(h)
         spk2 = joinpath(dir, "loaded_2.bsp")
         h = spkopn(spk2, "LOADED 2")
-        c2.neo(h, merge(seg2, (body = -503,)))
+        c2.alm(h, merge(seg2, (body = -503,)))
         spkcls(h)
         tk1 = joinpath(dir, "vars_1.tpc")
         write(tk1, "KPL/PCK\n\\begindata\nBODY-501_TEST = ( 1.0 2.0 )\n\\begintext\n")
@@ -2800,7 +2783,7 @@ group("9. DAF access, SPK and CK writers") do
         write(mk, "KPL/MK\n\\begindata\nKERNELS_TO_LOAD = ( '$tk2',\n '$spk2' )\n\\begintext\n")
         order = [spk1, tk1, mk, spk1]
         isfile(Kernels.MOON_BPC) && push!(order, Kernels.MOON_BPC)
-        ctx = neo_context(order)
+        ctx = alm_context(order)
         oracle_load(order)
         # The written file gives the states of CSPICE through the existing reader.
         worst = 0.0
@@ -2852,17 +2835,16 @@ group("9. DAF access, SPK and CK writers") do
         @test kinfo(spk1) == ("SPK", "", 0) && kdata(1) == kdata(1, "ALL")
         kclear()
 
-        # A context that loaded the file before it is appended to does not see the new
-        # segment. `dafac` replaces the file, which Windows may refuse while a map exists,
-        # so there the appended file is a copy that no context has loaded.
-        ctx2 = neo_context([spk1])
+        # A context that loaded the file before an append does not see the new segment.
+        # Windows may refuse to replace a mapped file, so there the appended file is a copy.
+        ctx2 = alm_context([spk1])
         before = [spkgeo(ctx2, -501, et, "J2000", 399) for et in random_epochs(MersenneTwister(1), 10, seg2.first, seg2.last)]
         unload(ctx2, spk1)
         target = Sys.iswindows() ? cp(spk1, joinpath(dir, "loaded_1_copy.bsp"); force = true) : spk1
-        snapshot = Sys.iswindows() ? nothing : neo_context([spk1])
+        snapshot = Sys.iswindows() ? nothing : alm_context([spk1])
         h = spkopa(target)
         dafac(h, rand_comments(rng, 40; maxlen = 300))               # the data move down
-        c2.neo(h, merge(seg2, (body = -504,)))
+        c2.alm(h, merge(seg2, (body = -504,)))
         spkcls(h)
         furnsh(ctx2, target)
         after = [spkgeo(ctx2, -501, et, "J2000", 399) for et in random_epochs(MersenneTwister(1), 10, seg2.first, seg2.last)]
@@ -2876,8 +2858,7 @@ group("9. DAF access, SPK and CK writers") do
 
     @apart @testset "a segment without data loads, as in CSPICE" begin
         # Found by the tspice replay (F_PCKBSR): DAFBNA then DAFENA with no DAFADA gives a
-        # segment whose end address is its begin address minus one; CSPICE loads such a
-        # file, and an evaluation fails.
+        # segment that ends before it begins; CSPICE loads it and an evaluation fails.
         p = joinpath(dir, "empty_segment.bpc")
         h = pckopn(p, "EMPTY")
         dafbna(h, dafps([0.0, 1.0e6], [3000, 1, 2, 0, 0]), "EMPTY")
@@ -2905,7 +2886,7 @@ group("9. DAF access, SPK and CK writers") do
         ]
         pc, pn = write_both(c, dir, "pck_readback_$type", segs)
         @test read(pc) == read(pn)
-        ctx = neo_context([pn])
+        ctx = alm_context([pn])
         oracle_load([pc])
         drot = 0.0
         dxf = 0.0
@@ -2933,20 +2914,18 @@ group("9. DAF access, SPK and CK writers") do
             for (i, frame) in enumerate((17, " eclip J2000 ", "ECLIPJ2000"))
                 p = joinpath(dir, "pck_frame_$i.bpc")
                 h = pckopn(p, "IFNAME pck_readback")
-                c.neo(h, merge(a, (frame = frame,)))
+                c.alm(h, merge(a, (frame = frame,)))
                 pckcls(h)
                 push!(paths, p)
             end
             @test allequal(read.(paths))
             h = pckopn(joinpath(dir, "pck_frame_bad.bpc"), "BAD")
-            @test throws_kind(() -> c.neo(h, merge(a, (frame = 22,))), :invalidrefframe)
-            @test throws_kind(() -> c.neo(h, merge(a, (frame = 0,))), :invalidrefframe)
+            @test throws_kind(() -> c.alm(h, merge(a, (frame = 22,))), :invalidrefframe)
+            @test throws_kind(() -> c.alm(h, merge(a, (frame = 0,))), :invalidrefframe)
             dafcls(h)
         end
-        # Type 3: the derivative of `sxform` comes from the angular velocity series, as in
-        # `pcke03_`; for an AD epoch it is that of the angle series. W = 10 + 30 s degrees
-        # on 50 ± 50 s; the angular velocity series is (0, 0, 0.6) degrees/s for 301 and
-        # zero for 499.
+        # Type 3: the `sxform` derivative comes from the angular velocity series
+        # (`pcke03_`), for an AD epoch from the angle series. W = 10 + 30 s degrees.
         if type == 3
             p = joinpath(dir, "pck03_rates.bpc")
             h = pckopn(p, "RATES")
@@ -2960,7 +2939,7 @@ group("9. DAF access, SPK and CK writers") do
             pck03a(w, [50.0; 50.0; zeros(132)], [0.0])
             pck03e(w)
             pckcls(h)
-            ctx = neo_context([p])
+            ctx = alm_context([p])
             exact(name) = map(
                 e -> e.d[1],
                 Almanac.frame_rotation(KernelSet(ctx), 1, namfrm(ctx, name), Almanac.taylor_var(30.0, Val(1)))
@@ -2991,7 +2970,7 @@ group("9. DAF access, SPK and CK writers") do
             h = spkopn(p, "TASK", 300)
             dafac(h, rand_comments(r, 5))
             for k in 1:j.nseg
-                c.neo(h, c.gen(r, k))
+                c.alm(h, c.gen(r, k))
             end
             dafac(h, rand_comments(r, 30; maxlen = 200))
             spkcls(h)
@@ -3015,9 +2994,8 @@ group("9. DAF access, SPK and CK writers") do
     end
 
     @apart @testset "segments: spksub, spkpvn and spkuds against CSPICE" begin
-        # One CSPICE file of one segment for each SPK writer. On the same source the two
-        # engines write the same bytes for the whole span and for an interior window, and
-        # spkpvn reads the source as CSPICE does.
+        # One CSPICE file of one segment per SPK writer: both engines write the same bytes
+        # for the whole span and an interior window; spkpvn reads the source as CSPICE does.
         ctxs = SpiceContext()
         for c in WRITER_CASES
             c.kind === :spk || continue
@@ -3044,10 +3022,8 @@ group("9. DAF access, SPK and CK writers") do
                 dn = dafgs(hn)
                 @test spkuds(dn) == SPICE.spkuds(dc)
                 furnsh(ctxs, src)
-                # Type 17: the evaluator differs by 8.9e-15 relative at most. Types 5 and
-                # 15: the two-body propagation takes `cos` and `sin` from Julia and CSPICE
-                # from the C library, which differ in the last bit for some arguments (type
-                # 5: 2.2e-16 relative; type 15: 4.1e-16, two ulps).
+                # Type 17 differs by 8.9e-15 relative at most. Types 5, 15: `cos` and `sin`
+                # differ in the last bit (type 5: 2.2e-16 relative; type 15: 4.1e-16).
                 rtol = c.name == "spkw17" ? 1.0e-14 : c.name in ("spkw05", "spkw15") ? 1.0e-15 : 0.0
                 fails = Failures()
                 for et in (a.first, a.last, x)
@@ -3130,7 +3106,7 @@ group("9. DAF access, SPK and CK writers") do
         dafena(h)
         dafcls(h)
         furnsh(cx, joinpath(dir, "type_minus_one.bsp"))
-        @test neo_kind(() -> spkezr(cx, -8, 5.0, "J2000", "NONE", 399)) !== :none
+        @test alm_kind(() -> spkezr(cx, -8, 5.0, "J2000", "NONE", 399)) !== :none
         # Regression: infinite segment bounds were refused at load; CSPICE loads them,
         # and a NaN bound covers no epoch.
         pinf = joinpath(dir, "infinite_bounds.bsp")
@@ -3156,7 +3132,7 @@ group("9. DAF access, SPK and CK writers") do
         finally
             SPICE.kclear()
         end
-        @test neo_kind(() -> spkezr(cx, -11, 50.0, "J2000", "NONE", 399)) === :spkinsuffdata
+        @test alm_kind(() -> spkezr(cx, -11, 50.0, "J2000", "NONE", 399)) === :spkinsuffdata
         # Regression: a type 2 record of radius 0 gave NaN; spke02 signals INVALIDRADIUS.
         prad = joinpath(dir, "radius_zero.bsp")
         h = spkopn(prad, "RADIUS", 0)
@@ -3166,7 +3142,7 @@ group("9. DAF access, SPK and CK writers") do
         at = findfirst(i -> b[i:(i + 15)] == reinterpret(UInt8, [50.0, 50.0]), 1:(length(b) - 15))
         b[(at + 8):(at + 15)] .= reinterpret(UInt8, [0.0])
         write(prad, b)
-        @test throws_kind(() -> spkezr(neo_context([prad]), -9, 10.0, "J2000", "NONE", 399), :invalidradius)
+        @test throws_kind(() -> spkezr(alm_context([prad]), -9, 10.0, "J2000", "NONE", 399), :invalidradius)
     end
 
     @apart @testset "spksub: input checks against CSPICE" begin
@@ -3174,7 +3150,7 @@ group("9. DAF access, SPK and CK writers") do
         a = c.gen(rng, 1)
         p13 = joinpath(dir, "check13.bsp")
         h = spkopn(p13, "CHECK", 0)
-        c.neo(h, a)
+        c.alm(h, a)
         spkcls(h)
         c14 = writer_case("spk14")
         b = c14.gen(rng, 1)
@@ -3188,7 +3164,7 @@ group("9. DAF access, SPK and CK writers") do
         ) do (tag, s)
             p = joinpath(dir, "check14_$tag.bsp")
             h = spkopn(p, "CHECK", 0)
-            c14.neo(h, s)
+            c14.alm(h, s)
             spkcls(h)
             return p
         end
@@ -3235,9 +3211,8 @@ group("9. DAF access, SPK and CK writers") do
         end
     end
 
-    # spkpvn and spkgeo against CSPICE: the type is checked before the time
-    # bounds, a type 14 record larger than the buffer of `spkpvn` is not read, and the
-    # observer chain stops at the barycenter.
+    # spkpvn and spkgeo against CSPICE: the type is checked before the time bounds, a type
+    # 14 record above the `spkpvn` buffer is not read, the chain stops at the barycenter.
     @apart @testset "spkpvn and spkgeo: the checks of CSPICE" begin
         r2 = MersenneTwister(SEED + 1208)                   # own stream
         # Kind of the error of `spkpvn_c` on the first segment of `p` at `et`, after
@@ -3280,9 +3255,9 @@ group("9. DAF access, SPK and CK writers") do
         coeffs32[1:2, :] = b.coeffs[1:2, :]
         p32 = joinpath(dir, "pvn14_degree32.bsp")
         h = spkopn(p32, "CHECK", 0)
-        c14.neo(h, merge(b, (degree = 32, coeffs = coeffs32)))
+        c14.alm(h, merge(b, (degree = 32, coeffs = coeffs32)))
         spkcls(h)
-        ctx = neo_context([p32])
+        ctx = alm_context([p32])
         hn = dafopr(p32)
         try
             dn = first_descr(hn)
@@ -3300,13 +3275,12 @@ group("9. DAF access, SPK and CK writers") do
         finally
             dafcls(hn)
         end
-        # A segment of the barycenter (0) relative to a body without other data: CSPICE ends
-        # the observer chain at 0, so the state is not found and the segment is not used
-        # (body and center of a type 13 segment changed to 0 and -77001).
+        # A barycenter (0) segment relative to a body without other data: CSPICE ends the
+        # observer chain at 0, so the state is not found (type 13 segment re-targeted to 0).
         c13 = writer_case("spkw13")
         p0 = joinpath(dir, "pvn_target0.bsp")
         h = spkopn(p0, "CHECK", 0)
-        c13.neo(h, c13.gen(r2, 1))
+        c13.alm(h, c13.gen(r2, 1))
         spkcls(h)
         bytes = read(p0)
         fward = Int(reinterpret(Int32, bytes[77:80])[1])
@@ -3316,14 +3290,13 @@ group("9. DAF access, SPK and CK writers") do
         write(p0, bytes)
         cov = spkcov(p0, 0)
         et0 = (first(cov) + last(cov)) / 2
-        @test throws_kind(() -> spkgeo(neo_context([p0]), -77001, et0, "J2000", 0), :spkinsuffdata)
+        @test throws_kind(() -> spkgeo(alm_context([p0]), -77001, et0, "J2000", 0), :spkinsuffdata)
         @test cspice_geo_kind(p0, -77001, et0, 0) === :spkinsuffdata
     end
 
     @apart @testset "a closed or unloaded file can be deleted" begin
-        # Windows cannot delete a file that the process has open or mapped. `file_held`
-        # (Linux only) reads the open files and maps; on Windows `rm` is the check. No
-        # garbage collection until the last part, about `unload`.
+        # Windows cannot delete a file that the process has open or mapped: `file_held`
+        # (Linux) reads open files and maps, on Windows `rm` is the check.
         bsp = joinpath(dir, "released.bsp")
         h = spkopn(bsp, "released", 0)
         spkw02(h, 499, 4, "J2000", 0.0, 100.0, "released", 100.0, [[1.0, 0.5, 2.0, 0.0, 3.0, 0.0]], 0.0)
@@ -3385,10 +3358,8 @@ group("9. DAF access, SPK and CK writers") do
         rm.(files)
     end
 
-    # CSPICE defect (`dafarr`): the records that extend the file are written from a buffer
-    # that is never set, so a character record (comment or name) that lands on one keeps
-    # bytes 1001 to 1024 of that buffer ("DAF/SPK " or other bytes). Almanac writes zeros;
-    # only its file is read.
+    # CSPICE defect (`dafarr`): records that extend the file come from a never-set buffer,
+    # so a character record keeps its bytes 1001 to 1024. Almanac writes zeros.
     @apart @testset "dafac: the records that extend the file are zeros" begin
         p = joinpath(dir, "dafarr_zeros.bsp")
         dafcls(spkopn(p, "DAFARR", 0))
@@ -3406,9 +3377,8 @@ group("9. DAF access, SPK and CK writers") do
     end
 
     @apart @testset "a damaged chain of summary records" begin
-        # Regression: a cycle in the chain hung dafac and dafdc, and a summary count of 1e30
-        # gave an InexactError in dafena. Each throws before it changes the file record or a
-        # summary record (dafada has written the data of the array).
+        # Regression: a cycle in the chain hung dafac and dafdc, a summary count of 1e30
+        # gave an InexactError in dafena; each throws before it changes the file.
         p = joinpath(dir, "damaged_chain.bsp")
         h = spkopn(p, "CHAIN", 0)
         spkw08(h, 1000, 10, "J2000", 0.0, 9.0, "S", 3, [Float64[i, 0, 0, 0, 0, 0] for i in 1:10], 0.0, 1.0)
@@ -3435,10 +3405,8 @@ group("9. DAF access, SPK and CK writers") do
         end
     end
 
-    # `dafac` and `dafdc` leave the data of a loaded file as it was, so a
-    # context that loaded the file reads the same bytes through its map. Windows may refuse
-    # to replace a mapped file: the call then throws and leaves the file as it was. Either
-    # way the context reads the data that it loaded.
+    # `dafac` and `dafdc` leave the data of a loaded file as it was, so a context that
+    # loaded it reads the same bytes; Windows may refuse to replace a mapped file (throws).
     @apart @testset "dafac and dafdc keep the data of a loaded file" begin
         p = joinpath(dir, "loaded_moves.bsp")
         h = spkopn(p, "MOVES", 0)
@@ -3466,7 +3434,7 @@ group("9. DAF access, SPK and CK writers") do
         @test dafec(h) == (added && !deleted ? dafec(h) : String[])
         @test (added && deleted) || Sys.iswindows()
         dafcls(h)
-        @test state(neo_context([p])) == before
+        @test state(alm_context([p])) == before
         unload(ctx, p)
     end
 
@@ -3500,7 +3468,7 @@ group("9. DAF access, SPK and CK writers") do
             @test (added && deleted) || Sys.iswindows()
             @test islink(lnk)
             Sys.iswindows() || @test filemode(p) & 0o777 == 0o664
-            @test moves_state(neo_context([lnk])) == before
+            @test moves_state(alm_context([lnk])) == before
             unload(ctx, lnk)
         end
     end
@@ -3549,13 +3517,12 @@ group("9. DAF access, SPK and CK writers") do
                 chmod(ro, 0o755)
             end
             ref = moves_spk(joinpath(dir, "ro_reference.bsp"))
-            @test moves_state(neo_context([p])) == moves_state(neo_context([ref]))
+            @test moves_state(alm_context([p])) == moves_state(alm_context([ref]))
         end
     end
 
-    # `dafac` keeps a hard link, so both names see the comments. First a loaded
-    # file is replaced while a context maps it (NTFS gives its index to the next new file,
-    # which must not count as mapped).
+    # `dafac` keeps a hard link, so both names see the comments; a loaded file is replaced
+    # while a context maps it (NTFS gives its index to the next new file: not mapped).
     @apart @testset "dafac in place: both names of a hard link see the comments" begin
         replaced = moves_spk(joinpath(dir, "hard_replaced.bsp"))
         ctx = SpiceContext()
@@ -3596,12 +3563,11 @@ group("9. DAF access, SPK and CK writers") do
         @test (added && deleted) || Sys.iswindows()
         dafcls(h)
         dafcls(r)
-        @test moves_state(neo_context([p])) == moves_state(neo_context([moves_spk(joinpath(dir, "reader_ref.bsp"))]))
+        @test moves_state(alm_context([p])) == moves_state(alm_context([moves_spk(joinpath(dir, "reader_ref.bsp"))]))
     end
 
-    # After `chmod` of a file open for write to read-only, `dafac` of the loaded
-    # file leaves the handle open and the file unclaimed, so a later `furnsh` does not wait.
-    # Windows refuses to replace a read-only file and the call throws.
+    # After `chmod` to read-only of a file open for write, `dafac` of the loaded file leaves
+    # the handle open and the file unclaimed, so `furnsh` does not wait; Windows throws.
     @apart @testset "dafac of a loaded file made read-only after dafopw" begin
         p = moves_spk(joinpath(dir, "readonly_loaded.bsp"))
         h = dafopw(p)
@@ -3623,9 +3589,8 @@ group("9. DAF access, SPK and CK writers") do
         chmod(p, 0o644)
     end
 
-    # The writers check for a map and move the records under the lock of the
-    # file table, so a `furnsh` between them cannot map bytes that then change. A claimed
-    # file is not mapped until its release, and a mapped or open file is not claimed.
+    # The writers check for a map and move records under the file-table lock, so a `furnsh`
+    # between them cannot map bytes that then change; a mapped or open file is not claimed.
     @apart @testset "a file that is written in place is not mapped meanwhile" begin
         p = moves_spk(joinpath(dir, "claimed.bsp"))
         id = Almanac._file_id(p)
@@ -3638,7 +3603,7 @@ group("9. DAF access, SPK and CK writers") do
         @test !istaskdone(t)                          # `_mmap` waits for the release
         Almanac._rewrite_release!(id)
         wait(t)
-        @test moves_state(ctx) == moves_state(neo_context([p]))
+        @test moves_state(ctx) == moves_state(alm_context([p]))
         @test !Almanac._rewrite_claim!(id, nothing; handles = true)    # mapped
         unload(ctx, p)
         q = moves_spk(joinpath(dir, "claimed_open.bsp"))
@@ -3656,9 +3621,8 @@ group("9. DAF access, SPK and CK writers") do
         dafcls(fetch(t))
     end
 
-    # The size and the maps come from one handle. A summary past the mapped length makes
-    # `_open_daf` map the file again with its new size, as for a file that another task
-    # appends to between the size and the summaries. CSPICE is not called.
+    # A summary past the mapped length makes `_open_daf` map the file again with the new
+    # size, as when another task appends. CSPICE is not called.
     @apart @testset "a file renamed or appended to while it is read" begin
         st(k) = [[k, 2.0, 3.0, 0.0, 0.0, 0.0] for _ in 1:4]
         function onefile(p, body)
@@ -3703,9 +3667,8 @@ group("9. DAF access, SPK and CK writers") do
         @test throws_kind(() -> Almanac.open_daf(bad), :baddaf)
     end
 
-    # CSPICE N0067 cuts a path to 255 characters (`zzddhopn`, `rdker`, `rdtext`), so files
-    # whose paths share the first 255 characters are confused; Almanac keeps the whole path.
-    # CSPICE is not called.
+    # CSPICE N0067 cuts a path to 255 characters (`zzddhopn`, `rdker`), so such paths are
+    # confused; Almanac keeps the whole path. CSPICE is not called.
     @apart @testset "paths longer than 255 characters" begin
         if Sys.iswindows()
             skip_notice("9. paths longer than 255 characters", "Windows limits a path to 260 characters")
@@ -3722,7 +3685,7 @@ group("9. DAF access, SPK and CK writers") do
                 spkcls(h)
                 write(tpcs[k], "KPL/PCK\n\\begindata\nLONG_PATH_VALUE = $k\n\\begintext\n")
             end
-            c = neo_context([spks; tpcs])
+            c = alm_context([spks; tpcs])
             @test ktotal(c, "SPK") == 2 && ktotal(c, "TEXT") == 2
             @test spkgeo(c, -801, 150.0, 1, 399)[1] == [1.0, 2.0, 3.0, 0.0, 0.0, 0.0]
             @test spkgeo(c, -802, 150.0, 1, 399)[1] == [2.0, 4.0, 6.0, 0.0, 0.0, 0.0]

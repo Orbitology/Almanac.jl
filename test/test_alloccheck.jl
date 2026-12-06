@@ -1,14 +1,12 @@
-# Group: static proof that the numeric kernels do not allocate (AllocCheck). AllocCheck
-# examines the compiled code, so zero covers every path that does not throw. The calls that
-# take names allocate on some paths; the groups `states`, `rotations` and `dynframes`
-# measure them.
+# Group: static proof (AllocCheck) that numeric kernels never allocate on a non-throwing
+# path. Calls with names allocate on some paths; `states`, `rotations`, `dynframes` measure.
 
 import AllocCheck
 
 group("allocation proof: numeric kernels (AllocCheck)") do
     V = SVector{3, Float64}; V4 = SVector{4, Float64}; V6 = SVector{6, Float64}
     M = SMatrix{3, 3, Float64, 9}; M6 = SMatrix{6, 6, Float64, 36}; F = Float64
-    ctx = neo_context([Kernels.LSK, Kernels.DE440S])
+    ctx = alm_context([Kernels.LSK, Kernels.DE440S])
     tab = ephemeris_table(ctx, "EARTH", 0.0, 86400.0 * 30, "J2000", "NONE", "SUN")
     cases = Any[
         (vhat, (V,)), (vnorm, (V,)), (unorm, (V,)), (vcrss, (V, V)), (vdot, (V, V)), (vsep, (V, V)),

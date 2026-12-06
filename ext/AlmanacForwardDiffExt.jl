@@ -4,10 +4,8 @@ using Almanac
 using ForwardDiff: ForwardDiff
 using ForwardDiff: Dual, value, partials
 
-# A query with a `Dual` epoch takes the time derivatives at the plain epoch and assembles
-# the dual result by the chain rule. The partial of a result is the next order of
-# `spkder`/`pxder` (for SPK type 3, the stored velocity). `invoke` on `et::Real` reaches
-# the generic evaluators, which the tests use as a check.
+# A `Dual` epoch takes derivatives at the plain epoch and builds the result by the chain
+# rule (next order of `spkder`/`pxder`); `invoke` on `et::Real` gives the generic evaluator.
 
 Almanac.primal(x::Dual) = Almanac.primal(value(x))
 
@@ -38,10 +36,8 @@ end
 
 @inline Almanac._ad_lift(k::Int, jet::Tuple, x::Dual) = lift(k, jet, x)
 
-# The derivative points (`@_ad_epoch_methods`) assemble the dual result with `lift`: the
-# value of the plain call, and the next orders of the jet as partials. For the `LT` forms
-# the velocity of `spkezr` is not the derivative of the position, as between `spkder` and
-# `spkezr`; order 1 of `frame_jet` has the `sxform` rate as value.
+# The derivative points (`@_ad_epoch_methods`) give the plain call as value and the next jet
+# orders as partials; for `LT` forms the `spkezr` velocity is not the position derivative.
 Almanac.@_ad_epoch_methods Dual
 
 end # module

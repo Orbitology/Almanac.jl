@@ -1,7 +1,5 @@
-# The public DSK calls: tolerances, items of a type 2 segment, the ray-surface intercept
-# and the plate utilities. A segment is a `DASHandle` with a `DLADescr` (the file form, as
-# in CSPICE) or a `DSKSegment` (the loaded form, which `dskxsi` returns) with a
-# `KernelSet`, a `SpiceContext` or the default context.
+# Public DSK calls: tolerances, type 2 segment items, ray-surface intercept, plate
+# utilities. A segment is a `DASHandle` with a `DLADescr`, or a loaded `DSKSegment`.
 
 # --- Tolerances ---
 
@@ -642,7 +640,7 @@ vector `ids`, as
 throws leaves `ids` unchanged. Throws the errors of [`dskobj`](@ref).
 
 !!! warning "Difference from CSPICE"
-    The vector comes first, as in SPICE.jl; CSPICE has the cell last.
+    The vector comes first; CSPICE has the cell last.
 
 # References
 
@@ -680,7 +678,7 @@ file `path` into the vector `ids`, as
 `ids` is used as a set, as in [`dskobj!`](@ref). Throws the errors of [`dskobj`](@ref).
 
 !!! warning "Difference from CSPICE"
-    The vector comes first, as in SPICE.jl; CSPICE has the cell last.
+    The vector comes first; CSPICE has the cell last.
 
 # References
 

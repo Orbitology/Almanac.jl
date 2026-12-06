@@ -1,8 +1,5 @@
-# Benchmark of Almanac, Ephemerides.jl and CSPICE (SPICE.jl), one link per case. A case
-# where Ephemerides.jl throws or differs from CSPICE by more than `EPH_RTOL` is timed
-# without it. Run with one thread: Ephemerides.jl 1.2.1 indexes its caches by thread ID.
-#     julia --project=benchmark -e 'using Pkg; Pkg.add("Ephemerides")'
-#     julia --startup-file=no --project=benchmark benchmark/ephemerides.jl
+# Almanac, Ephemerides.jl, CSPICE; a case where Ephemerides.jl fails is timed without it.
+#     julia --startup-file=no --project=benchmark benchmark/ephemerides.jl   (one thread)
 
 include("common.jl")
 if Base.find_package("Ephemerides") === nothing
@@ -14,6 +11,7 @@ using Ephemerides: Ephemerides, EphemerisProvider, ephem_vector3, ephem_vector6,
     ephem_vector9, ephem_vector12, ephem_rotation3
 import ForwardDiff
 import SPICE
+include("loops.jl")
 isdefined(@__MODULE__, :write_type_kernel) ||
     include(joinpath(@__DIR__, "..", "test", "spktypefixtures.jl"))
 
@@ -103,13 +101,6 @@ function loop_cspice_gps(epochs, targ, ref, obs)
     end
     return acc
 end
-function loop_cspice_geo(epochs, targ, ref, obs)
-    acc = 0.0
-    for et in epochs
-        acc += SPICE.spkgeo(targ, et, ref, obs)[1][4]
-    end
-    return acc
-end
 function loop_alm_pxform(ctx, epochs, from, to)
     acc = 0.0
     for et in epochs
@@ -121,13 +112,6 @@ function loop_eph_matrix(eph, epochs, from, to)
     acc = 0.0
     for et in epochs
         acc += pck_matrix(ephem_rotation3(eph, from, to, et))[3, 1]
-    end
-    return acc
-end
-function loop_cspice_pxform(epochs, from, to)
-    acc = 0.0
-    for et in epochs
-        acc += SPICE.pxform(from, to, et)[3, 1]
     end
     return acc
 end
@@ -262,11 +246,11 @@ function main()
     push!(rows, bench_row(g, "Almanac state_query", loop_alm_query, q_earth, epochs; n))
     push!(rows, bench_row(g, "Almanac spkder of a state_query, Val(1)", loop_alm_query_der, q_earth, epochs; n))
     push!(rows, bench_row(g, "Ephemerides ephem_vector6", loop_eph, ephem_vector6, eph_de, epochs, EMB, EARTH, 4; n))
-    push!(rows, bench_row(g, "CSPICE spkgeo", loop_cspice_geo, epochs, EARTH, "J2000", EMB; n))
+    push!(rows, bench_row(g, "CSPICE spkgeo", loop_cspice_geo, epochs, EARTH, "J2000", EMB, 4; n))
     g = "de440s, Moon relative to Earth (two links), order 1"
     push!(rows, bench_row(g, "Almanac spkgeo", loop_alm_geo, ctx, epochs, MOON, J2000, EARTH; n))
     push!(rows, bench_row(g, "Almanac state_query", loop_alm_query, state_query(ctx, MOON, J2000, "NONE", EARTH), epochs; n))
-    push!(rows, bench_row(g, "CSPICE spkgeo", loop_cspice_geo, epochs, MOON, "J2000", EARTH; n))
+    push!(rows, bench_row(g, "CSPICE spkgeo", loop_cspice_geo, epochs, MOON, "J2000", EARTH, 4; n))
     for (N, f) in ((2, ephem_vector9), (3, ephem_vector12))
         g = "de440s, order $N"
         push!(rows, bench_row(g, "Almanac spkder Val($N)", loop_alm_der, ctx, epochs, EARTH, J2000, EMB, Val(N); n))
@@ -293,7 +277,7 @@ function main()
             rows,
             bench_row(g, "Ephemerides ephem_vector6", loop_eph, ephem_vector6, eph_types, ets, EARTH, c.body, 4; n)
         )
-        push!(rows, bench_row(g, "CSPICE spkgeo", loop_cspice_geo, ets, c.body, "J2000", EARTH; n))
+        push!(rows, bench_row(g, "CSPICE spkgeo", loop_cspice_geo, ets, c.body, "J2000", EARTH, 4; n))
     end
 
     g = "PCK type 2, J2000 to MOON_PA_DE440"
@@ -302,7 +286,7 @@ function main()
     q_moon = rotation_query(ctx, J2000, MOON_PA)
     push!(rows, bench_row(g, "Almanac rotation_query", loop_alm_query_rot, q_moon, epochs; n))
     push!(rows, bench_row(g, "Ephemerides ephem_rotation3 and eul2m", loop_eph_matrix, eph_moon, epochs, J2000, MOON_PA; n))
-    push!(rows, bench_row(g, "CSPICE pxform", loop_cspice_pxform, epochs, "J2000", "MOON_PA_DE440"; n))
+    push!(rows, bench_row(g, "CSPICE pxform", loop_cspice_pxform, epochs, "J2000", "MOON_PA_DE440", 3; n))
 
     g = "load de440s.bsp"
     push!(rows, bench_row(g, "Almanac furnsh, new context", load_almanac, Kernels.DE440S; n = 1))

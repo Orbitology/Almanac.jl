@@ -1,7 +1,5 @@
-# SGP4 and SDP4 propagation of two-line elements, as `zzsgp4.f` and its helpers in CSPICE
-# N0067. `_sgp4_init` returns the constants of one element set as a `Float64` record and
-# `_sgp4_eval` propagates it to a time of any number type, in the order of the CSPICE
-# source; discrete decisions use `primal`.
+# SGP4 and SDP4 of two-line elements, as `zzsgp4.f` of CSPICE N0067: `_sgp4_init` gives the
+# constants of an element set, `_sgp4_eval` propagates them in source order.
 
 "The constant 2/3 as the source writes it."
 const _SGP4_X2O3 = 0.66666666666666663

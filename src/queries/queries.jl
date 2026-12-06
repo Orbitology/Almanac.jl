@@ -1,6 +1,5 @@
-# Prepared queries: a state or a rotation whose names, frame and aberration correction
-# are resolved once, on one snapshot of the kernels, and then evaluated at any number
-# of epochs.
+# Prepared queries: a state or a rotation whose names, frame and aberration correction are
+# resolved once, on one snapshot of the kernels, and then evaluated at any number of epochs.
 
 """
     StateQuery
@@ -77,10 +76,8 @@ function state_query(ks::KernelSet, targ::NameOrID, ref::NameOrID, abcorr, obs::
 end
 @_context_forms state_query(targ::NameOrID, ref::NameOrID, abcorr, obs::NameOrID)
 
-# The type of the plan selects the method, so a query holds one path: an AD package that
-# compiles every branch (Enzyme) does not compile the general path for a query with a plan.
-# A query with a plan is geometric with `targ != obs`: the `corr.geometric` branch of
-# `spkezr` and `spkpos`, with the jet of the plan.
+# The type of the plan selects the method, so a query holds one path: Enzyme compiles every
+# branch. A query with a plan is geometric with `targ != obs`, as in `spkezr`/`spkpos`.
 spkezr(q::StateQuery, et::Real) = spkezr(q.ks, q.targ, et, q.ref, q.corr, q.obs)
 spkpos(q::StateQuery, et::Real) = spkpos(q.ks, q.targ, et, q.ref, q.corr, q.obs)
 spkder(q::StateQuery, et::Real, v::Val) = spkder(q.ks, q.targ, et, q.ref, q.corr, q.obs, v)
@@ -94,10 +91,7 @@ function spkpos(q::StateQuery{_SPKPlan}, et::Real)
 end
 function spkder(q::StateQuery{_SPKPlan}, et::Real, v::Val{N}) where {N}
     _check_jet_order(N, "spkder")
-    e = check_epoch(et)
-    jet = _spk_plan_jet(q.plan, e, v)
-    N >= 2 || return jet
-    return _spkder_state(jet, _spk_plan_jet(q.plan, e, Val(1)))
+    return _spkder_geometric(_spk_plan_jet, q.plan.ks, (q.plan, check_epoch(et)), v)
 end
 (q::StateQuery)(et::Real) = spkezr(q, et)
 Base.broadcastable(q::StateQuery) = Ref(q)

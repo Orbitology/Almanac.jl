@@ -342,7 +342,8 @@ function furnsh(ctx::SpiceContext, path::AbstractString)
         defs = @atomic ctx.timedefs
         old = KernelSet(ctx)
         entries = load_entries(path, defs.yearbound, defs.check, old.pool)
-        # A file must not take the name of a kernel in memory: the name is the key of `spkpvn`.
+        # A file must not take the name of a kernel in memory: the name is the key of
+        # `spkpvn`.
         i = findfirst(e -> any(o -> o.memory && o.path == e.path, old.loaded), entries)
         if i !== nothing
             _release_entries!(entries)

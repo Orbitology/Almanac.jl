@@ -1,6 +1,5 @@
 # Group: vector and matrix calls, and base 16 strings of doubles, against CSPICE. The limit
-# is 0 where Almanac has the operation order of the `_c` function, and a few units of
-# rounding where CSPICE runs the f2c routine in another order.
+# is 0 where Almanac has the operation order of the `_c` function, a few ulps for f2c.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).
@@ -92,7 +91,7 @@ function oracle_hx2dp(s::AbstractString)
 end
 
 "`hx2dp(s)` in the form of `oracle_hx2dp`: the number, an error kind, or the message of `:badnumber`."
-function neo_hx2dp(s::AbstractString)
+function alm_hx2dp(s::AbstractString)
     try
         return hx2dp(s)
     catch e
@@ -279,18 +278,15 @@ group("12. math: vectors and matrices") do
             versus!(t, :ducrss, () -> collect(ducrss(s1, s2))[1:last], () -> collect(CS.ducrss(s1, s2))[1:last])
             versus!(t, :dvnorm, () -> dvnorm(s1), () -> CS.dvnorm(s1))
             # A velocity of 1e300 with a small position gives an infinite numerator in
-            # `dvsep_`; CSPICE stops the process (see `dvsep_overflows`), so the oracle is
-            # not called and the expected result is the error of `zzdiv_`.
+            # `dvsep_`; CSPICE stops the process (`dvsep_overflows`): no oracle call.
             guard = dvsep_overflows(s1, s2)
             nguard += guard
             versus!(t, :dvsep, () -> dvsep(s1, s2), () -> guard ? throw(CS.CError(:numericoverflow)) : CS.dvsep(s1, s2))
         end
         measured("  dvsep: $nguard of $n inputs not given to dvsep_c (infinite numerator, CSPICE stops the process)")
         measured("  ducrss: derivative of $nskip of $n inputs not compared (intermediate result of CSPICE not finite)")
-        # Cases of the operation order: `ducrss_` and `dvsep_` call the f2c `dvhat_`, which
-        # divides, not `dvhat_c`, which multiplies by a reciprocal. The reciprocal of a
-        # velocity below 5.6e-309 is infinite (first case); the orders differ by rounding
-        # (second, third), which a position of 1e-300 makes as large as the result (fourth).
+        # Operation order: `ducrss_` and `dvsep_` call the f2c `dvhat_`, which divides, not
+        # `dvhat_c` (reciprocal): infinite below 5.6e-309 (case 1), rounding elsewhere.
         sden1 = [-6.354774078047717e-7, 8.943378680402032e-6, 1.6011695882103261e-6, 0.0, 0.0, 0.0]
         sden2 = [1.0e300, 1.0e300, 1.0e300, -2.572684309046176e-10, -4.428686661044401e-10, -2.7522373404770423e-10]
         sa = [-2.9, 8.2, -11.9, 2.1, -12.4, -6.1]
@@ -513,7 +509,7 @@ group("12. math: vectors and matrices") do
         ]
         nbad = 0
         for str in vcat(strings, [random_hex(rng) for _ in 1:4n])
-            got, want = neo_hx2dp(str), oracle_hx2dp(str)
+            got, want = alm_hx2dp(str), oracle_hx2dp(str)
             same = got isa Float64 && want isa Float64 ? got === want : isequal(got, want)
             same || @info "hx2dp" str got want
             nbad += !same

@@ -1,6 +1,5 @@
-# Fixtures of the EK groups: direct calls into CSPICE (from the main task only) and
-# generated EK files. A model (`EKSegSpec`) is written by CSPICE or by Almanac with the same
-# calls. The C interface numbers segments, rows and elements from 0; the wrappers use 1.
+# Fixtures of the EK groups: direct CSPICE calls (main task only) and generated EK files.
+# The C interface numbers segments, rows and elements from 0; the wrappers use 1.
 
 isdefined(@__MODULE__, :DSKLIB) || include("dskfixtures.jl")
 
@@ -546,6 +545,16 @@ function c_ekfind(query)
     return Int(n[]), err[] != 0, c_string(buf)
 end
 
+"`ekfind` in the form of `c_ekfind`: (result, error, errmsg), with `nothing` for a query error."
+function alm_ekfind(ctx, query)
+    return try
+        ekfind(ctx, query), false, ""
+    catch err
+        (err isa SpiceError && err.kind === :invalidquery) || rethrow()
+        nothing, true, err.msg
+    end
+end
+
 "`ekpsel_c` with positions from 1: the same named tuple as `ekpsel` of Almanac."
 function c_ekpsel(query)
     n = Ref{Cint}(0)
@@ -581,8 +590,8 @@ function c_ekgc(selidx, row, elment = 1)
         row - 1, elment - 1, length(C_EKGC_BUF), C_EKGC_BUF, null, found
     )
     c_check()
-    isnull = found[] != 0 && null[] != 0
-    return (found[] != 0 && !isnull) ? String(rstrip(c_string(C_EKGC_BUF), ' ')) : "", isnull, found[] != 0
+    found[] == 0 && return nothing
+    return null[] != 0 ? ("", true) : (String(rstrip(c_string(C_EKGC_BUF), ' ')), false)
 end
 function c_ekgd(selidx, row, elment = 1)
     v = Ref{Float64}(0.0); null = Ref{Cint}(0); found = Ref{Cint}(0)
@@ -591,8 +600,8 @@ function c_ekgd(selidx, row, elment = 1)
         elment - 1, v, null, found
     )
     c_check()
-    isnull = found[] != 0 && null[] != 0
-    return (found[] != 0 && !isnull) ? v[] : 0.0, isnull, found[] != 0
+    found[] == 0 && return nothing
+    return null[] != 0 ? (0.0, true) : (v[], false)
 end
 function c_ekgi(selidx, row, elment = 1)
     v = Ref{Cint}(0); null = Ref{Cint}(0); found = Ref{Cint}(0)
@@ -601,8 +610,8 @@ function c_ekgi(selidx, row, elment = 1)
         elment - 1, v, null, found
     )
     c_check()
-    isnull = found[] != 0 && null[] != 0
-    return (found[] != 0 && !isnull) ? Int(v[]) : 0, isnull, found[] != 0
+    found[] == 0 && return nothing
+    return null[] != 0 ? (0, true) : (Int(v[]), false)
 end
 
 """
@@ -617,7 +626,7 @@ function c_ek_result(nmrows::Int, types::Vector{Symbol})
         for (sel, t) in enumerate(types)
             get = t === :CHR ? c_ekgc : t === :INT ? c_ekgi : c_ekgd
             n = c_eknelt(sel, row)
-            v, isnull, found = get(sel, row, 1)
+            v, isnull = get(sel, row, 1)
             vals[sel] = isnull ? nothing : Any[k == 1 ? v : get(sel, row, k)[1] for k in 1:n]
         end
         out[row] = vals
@@ -626,7 +635,7 @@ function c_ek_result(nmrows::Int, types::Vector{Symbol})
 end
 
 "The same table of values for an `EKResult` of Almanac, read with `eknelt`, `ekgc`, `ekgd`, `ekgi`."
-function neo_ek_result(res)
+function alm_ek_result(res)
     types = res.seltype
     out = Vector{Vector{Any}}(undef, res.nmrows)
     for row in 1:res.nmrows
@@ -634,7 +643,7 @@ function neo_ek_result(res)
         for (sel, t) in enumerate(types)
             get = t === :CHR ? ekgc : t === :INT ? ekgi : ekgd
             n = eknelt(res, sel, row)
-            v, isnull, found = get(res, sel, row, 1)
+            v, isnull = get(res, sel, row, 1)
             vals[sel] = isnull ? nothing : Any[k == 1 ? v : get(res, sel, row, k)[1] for k in 1:n]
         end
         out[row] = vals

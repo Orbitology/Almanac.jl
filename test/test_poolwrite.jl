@@ -1,7 +1,5 @@
-# Group: kernel-pool edits, the read calls that go with them, and the watchers, against
-# CSPICE; the whole pool is compared after each step. Differences from SPICE.jl: `gnpool`
-# returns the names in ascending order (CSPICE: hash order) and an empty vector if nothing
-# matches; `stpool` returns `nothing` for an absent string.
+# Group: kernel-pool edits, read calls and watchers against CSPICE; compared each step.
+# Differences from SPICE.jl: `gnpool` returns ascending names; `stpool` gives `nothing`.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).
@@ -70,7 +68,7 @@ group(
     @apart @testset "edits, furnsh, unload and kclear" begin
         set = [Kernels.LSK, Kernels.PCK11, ka, Kernels.DE440S]
         oracle_load(set)
-        ctx = neo_context(set)
+        ctx = alm_context(set)
         steps = 0
         check(what) = (
             bad = pw_pool_differences(ctx); steps += 1;
@@ -261,7 +259,7 @@ group(
     @apart @testset "expool, dtpool, gnpool, szpool, stpool, badkpv" begin
         set = [Kernels.LSK, Kernels.PCK11, Kernels.MOON_TF, ka]
         oracle_load(set)
-        ctx = neo_context(set)
+        ctx = alm_context(set)
         ks = KernelSet(ctx)
         long = [
             "PW_LONG = ( 'first part //', 'second part //', 'end.', 'alone', 'x //', 'y' )",
@@ -274,10 +272,12 @@ group(
             )
             isempty(name) && continue
             @test expool(ctx, name) == SPICE.expool(name)
-            @test dtpool(ctx, name) == SPICE.dtpool(name)
+            # SPICE.jl gives (0, :X) for an absent variable
+            want = SPICE.dtpool(name)
+            @test dtpool(ctx, name) == (want[2] === :X ? nothing : want)
         end
-        @test dtpool(ctx, "NOT_THERE") == (0, :X)
-        @test (@inferred dtpool(ks, "BODY399_RADII")) == (3, :N)
+        @test dtpool(ctx, "NOT_THERE") === nothing
+        @test dtpool(ks, "BODY399_RADII") == (3, :N)
         @test (@inferred expool(ks, "BODY399_RADII")) === true
 
         for t in (
@@ -348,7 +348,7 @@ group(
         cw = SpiceContext()
         lmpool(cw, ["FRAME_é_NAME = 'WIDE'", "FRAME_é_CLASS = 4", "FRAME_é_CLASS_ID = 1999"])
         @test namfrm(cw, "WIDE") == 0
-        @test neo_kind(() -> ccifrm(cw, 4, 1999)) isa Symbol     # a SpiceError or a result
+        @test alm_kind(() -> ccifrm(cw, 4, 1999)) isa Symbol     # a SpiceError or a result
         @test stpool(ctx, "PW_NUM", 1, "//") === nothing
         @test stpool(ctx, "NOT_THERE", 1, "//") === nothing
         @test stpool(ctx, "PW_LONG", 0, "//") === nothing
@@ -380,7 +380,7 @@ group(
     @apart @testset "tables that are derived from the pool follow an edit" begin
         set = [Kernels.LSK, Kernels.PCK11, Kernels.DE440S]
         oracle_load(set)
-        ctx = neo_context(set)
+        ctx = alm_context(set)
         et = 1.234e8
         before = pxform(ctx, "J2000", "IAU_EARTH", et)
         pm = [200.0, 361.0, 0.0]
@@ -413,7 +413,7 @@ group(
         @test bodn2c(ctx, "PW_PROBE") === nothing && SPICE.bodn2c("PW_PROBE") === nothing
 
         # Another context does not see the edits.
-        other = neo_context(set)
+        other = alm_context(set)
         @test pxform(other, "J2000", "IAU_EARTH", et) == before
         @test namfrm(other, "PW_TK") == 0
         @test_throws MethodError pdpool(KernelSet(ctx), "X", [1.0])
@@ -422,7 +422,7 @@ group(
     @apart @testset "boddef" begin
         set = [Kernels.LSK, Kernels.PCK11]
         oracle_load(set)
-        ctx = neo_context(set)
+        ctx = alm_context(set)
         # CSPICE keeps these pairs for the whole process, also through `kclear`, so the
         # codes are ones that no other group uses.
         pairs = (
@@ -464,9 +464,8 @@ group(
             @test cspice_kind() === kind
             @test throws_kind(() -> boddef(ctx, name, 7654326), kind)
         end
-        # A name over 36 characters counts by its first 36, as in `zzbodtrn`;
-        # the key is made from the compressed full name and cut, the name kept is the first
-        # 36 characters as given.
+        # A name over 36 characters counts by its first 36, as in `zzbodtrn`; the key is
+        # made from the compressed full name and cut; the name kept is the first 36.
         long = "PW  BODDEF  LONG  NAME  OF  MORE  THAN  36  CHARACTERS"
         # `boddef_c` directly: `SPICE.boddef` refuses a name of more than 35 characters.
         pw_both(
@@ -492,7 +491,7 @@ group(
     @apart @testset "watchers" begin
         set = [Kernels.LSK, ka]
         oracle_load(set)
-        ctx = neo_context(set)
+        ctx = alm_context(set)
         nsteps = 0
         same(agent) = (
             nsteps += 1; a = cvpool(ctx, agent); b = SPICE.cvpool(agent);
@@ -618,9 +617,8 @@ group(
     end
 
     @apart @testset "an empty vector left open at the end deletes the variable" begin
-        # `zzrvar` deletes the values of `A = (` before it reaches the end of
-        # the file and notifies no watcher. CSPICE is not called: it leaves a damaged
-        # name entry, and its next `kclear` signals an error (cspice_defects.md).
+        # `zzrvar` deletes the values of `A = (` before the end of the file and notifies no
+        # watcher. CSPICE is not called: it leaves a damaged name entry.
         for load! in ((ctx, lines) -> furnsh(ctx, pw_kernel("open_empty.tpc", lines)), lmpool)
             ctx = SpiceContext()
             pdpool(ctx, "PW_A", [5.0])
@@ -661,8 +659,7 @@ group(
         pcpool(ctx, "PW_CUT", ["a"^100])
         @test gcpool(ctx, "PW_CUT") == ["a"^80]
         # `lmpool` of a string over 80 characters: CSPICE N0067 (`zzrvbf`) writes past the
-        # slot of the value, so it is not called. Almanac keeps the first 80 characters,
-        # and the next value and the next variable are intact.
+        # value slot, so it is not called. Almanac keeps the first 80 characters.
         lmpool(ctx, ["PW_LONGSTR = ( '" * "a"^100 * "', 'b' )", "PW_NEXT = 'c'"])
         @test gcpool(ctx, "PW_LONGSTR") == ["a"^80, "b"]
         @test gcpool(ctx, "PW_NEXT") == ["c"]
@@ -725,9 +722,8 @@ group(
         end
     end
 
-    # NAIF_BODY_NAME and NAIF_BODY_CODE of the wrong types: `zzbodker` reads
-    # them with `gcpool` and `gipool`, which find neither, so it defines no names and
-    # signals nothing.
+    # NAIF_BODY_NAME and NAIF_BODY_CODE of the wrong types: `zzbodker` reads them with
+    # `gcpool` and `gipool`, which find neither, so it defines no names and signals nothing.
     @apart @testset "body name variables of the wrong type" begin
         for (i, lines) in enumerate(
                 (["NAIF_BODY_NAME = 5", "NAIF_BODY_CODE = 'PW_X'"], ["NAIF_BODY_NAME = ( 5, 6 )"])
@@ -750,7 +746,7 @@ group(
     else
         @testset "threads: edits, queries and watchers on one context" begin
             set = [Kernels.LSK, Kernels.PCK11, Kernels.DE440S]
-            ctx = neo_context(set)
+            ctx = alm_context(set)
             ets = random_epochs(rng, 50, -5.0e8, 5.0e8)
             ref = [spkezr(ctx, 301, et, "J2000", "LT+S", 399)[1] for et in ets]
             radii = gdpool(ctx, "BODY399_RADII")

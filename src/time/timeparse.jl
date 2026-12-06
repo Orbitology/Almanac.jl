@@ -1,7 +1,5 @@
-# Time strings to ET, a close port of the CSPICE parser: `zztime.c` (tokens and their
-# edits), `tpartv.c` (meaning of each token), `tcheck.c` (range checks) and the public
-# calls of `str2et.c`, `utc2et.c`, `tparse.c` and `tpictr.c`. The code keeps the structure
-# and the fixed sizes of the C source (64 tokens, 320-character picture, 12-character key).
+# Time strings to ET, a close port of the CSPICE parser: `zztime.c`, `tpartv.c`, `tcheck.c`,
+# `str2et.c`, `utc2et.c`, `tparse.c`, `tpictr.c`, with the fixed sizes of the C source.
 
 # --- Tables ---
 
@@ -1317,10 +1315,8 @@ end
 
 # --- Public calls: STR2ET, UTC2ET, TPARSE, TPICTR ---
 
-# The kinds of CSPICE: for `str2et`, UNPARSEDTIME for a string that does not parse,
-# BADTIMESTRING for a component out of range, TIMECONFLICT and TIMEZONEERROR; for
-# `utc2et`, INVALIDTIMESTRING for every reason. `tparse_c` and `tpictr_c` return the
-# message without an error; here they throw the kinds of `str2et`.
+# CSPICE kinds: `str2et` gives UNPARSEDTIME, BADTIMESTRING, TIMECONFLICT or TIMEZONEERROR,
+# `utc2et` INVALIDTIMESTRING; `tparse_c`, `tpictr_c` throw the `str2et` kinds here.
 @noinline _badtime(s, why, kind::Symbol) =
     throw(SpiceError(kind, "cannot convert the time string '$s': $why"))
 
@@ -1544,8 +1540,7 @@ end
 Return the epoch of the UTC time string `s` in seconds past J2000 TDB, as
 `utc2et_c`.
 
-[`str2et`](@ref) is the call for new code; this one keeps the behavior of the older
-CSPICE routine:
+[`str2et`](@ref) accepts more forms; this call keeps the behavior of `utc2et_c`:
 
 - `s` has a form that `str2et` accepts, without a time zone, without `A.M.` or `P.M.`
   and without a time system other than `UTC`.
@@ -1614,8 +1609,8 @@ context.
 Throws `SpiceError(:emptystring)` if `s` is `""`, `SpiceError(:unparsedtime)` if the
 string cannot be parsed and, with the check
 on, `SpiceError(:badtimestring)` if a component is out of range: the kinds of
-[`str2et`](@ref). The message is the one that `tparse_c` returns in `errmsg`;
-`tparse_c` signals no error.
+[`str2et`](@ref). The message is that of CSPICE,
+which signals no error.
 
 # Examples
 ```jldoctest
@@ -1682,8 +1677,8 @@ accepted and not used.
 
 Throws `SpiceError(:emptystring)` if `sample` is `""`, and `SpiceError(:unparsedtime)`,
 the kind of [`str2et`](@ref), if `sample` is not a
-time string; the message is the one that `tpictr_c` returns in `errmsg`, and
-`tpictr_c` signals no error.
+time string; the message is that of CSPICE, which
+signals no error.
 
 # Examples
 ```jldoctest

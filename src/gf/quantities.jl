@@ -1,7 +1,5 @@
-# Geometry finder, quantities: for each scalar quantity of `gfevnt` the value and the test
-# "is decreasing", as the utility packages of CSPICE compute them (`zzgfdiu`, `zzgfspu`,
-# `zzgfrru`, `zzgfpau`, `zzgfcou`), so the brackets are the same. The methods to define for
-# a new quantity are in AGENTS.md.
+# Geometry finder, quantities: for each scalar quantity of `gfevnt`, the value and the "is
+# decreasing" test of the CSPICE utilities (`zzgfdiu`, `zzgfspu`, `zzgfrru`, `zzgfpau`).
 
 "A scalar quantity of the geometry finder; see the head of `gf/quantities.jl`."
 abstract type GFQuantity end
@@ -583,9 +581,8 @@ end
     return _gf_cprx(state, q.sys, q.re, q.f, q.sense)[q.idx] == -1
 end
 
-# The cosine and the sine of a coordinate, the proxy functions of the longitude searches
-# (`zzgfcocg`, `zzgfcosg`, `zzgfcocd`, `zzgfcosd`). The tests take the coordinate from the
-# position part of the state, as CSPICE does.
+# The cosine and sine of a coordinate, the proxy functions of the longitude searches
+# (`zzgfcocg`, `zzgfcosg`, `zzgfcocd`, `zzgfcosd`); the tests read the state position.
 @inline _gf_cosvalue(q::GFCoordinate, et::Float64) = cos(_gf_value(q, et))
 @inline _gf_sinvalue(q::GFCoordinate, et::Float64) = sin(_gf_value(q, et))
 

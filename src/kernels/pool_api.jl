@@ -35,9 +35,8 @@ significant.
 
 !!! warning "Difference from CSPICE"
     The call has no `start` and `room` arguments and no `found` flag: an absent
-    variable throws `SpiceError(:kernelvarnotfound)`, where CSPICE sets `found` to false
-    and SPICE.jl returns `nothing`. Use [`expool`](@ref) or [`dtpool`](@ref) to test
-    first.
+    variable throws `SpiceError(:kernelvarnotfound)`, where CSPICE sets `found` to false. Use
+    [`expool`](@ref) or [`dtpool`](@ref) to test first.
     Blanks around `name` are ignored; CSPICE ignores only the trailing blanks and keeps
     the leading ones as part of the name.
 

@@ -1,7 +1,5 @@
-# Group: kernel pool and names against CSPICE (the time conversions are in group `time`).
-# For an absent item `gdpool`, `gcpool`, `gipool` and `bodvrd` throw
-# `SpiceError(:kernelvarnotfound)`; `bodn2c`, `bods2c` and `bodc2n` return `nothing`;
-# `namfrm` returns 0 and `frmnam` returns "".
+# Group: kernel pool and names against CSPICE (time conversions: group `time`). An absent
+# item makes `gdpool`, `gcpool`, `gipool`, `bodvrd` throw `:kernelvarnotfound`.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).
@@ -18,7 +16,7 @@ group(
     have_gm ? push!(set, Kernels.GM_TPC) :
         skip_notice("5. GM values", "missing kernel: " * Kernels.GM_TPC)
     oracle_load(set)
-    ctx = neo_context(set)
+    ctx = alm_context(set)
 
     @apart @testset "every pool variable of CSPICE" begin
         names = oracle_names("*")
@@ -229,9 +227,8 @@ group(
         @test isempty(fails)
     end
 
-    # An integer ID outside the 32-bit range throws `SpiceError(:badarg)`. The
-    # `SpiceInt` of CSPICE is 32-bit, so no such call reaches CSPICE; each public call with
-    # an integer ID or count checks it before it reports a missing file.
+    # An integer ID outside the 32-bit range throws `SpiceError(:badarg)` (CSPICE `SpiceInt`
+    # is 32-bit: not called); each public call checks an ID or count before a missing file.
     @apart @testset "integer IDs outside 32 bits" begin
         ks = KernelSet(ctx)
         nofile = "no_such_file.bsp"
@@ -340,9 +337,8 @@ group(
         end
     end
 
-    # A count of 2^40 gives a `SpiceError`. A count that sets the size of a
-    # result, and that CSPICE holds in a 32-bit `SpiceInt`, throws the kind of the CSPICE
-    # check where one rejects it, and `SpiceError(:badarg)` otherwise.
+    # A count of 2^40 gives a `SpiceError`: a count that sets a result size and that CSPICE
+    # holds in 32 bits throws the CSPICE check kind where one rejects it, else `:badarg`.
     @apart @testset "counts outside 32 bits" begin
         ks = KernelSet(ctx)
         dir = mktempdir()
@@ -382,9 +378,8 @@ group(
 end
 
 group("5b. body names that later pool entries take over, against CSPICE") do
-    # From the tspice replay (F_BODCOD): a name given in the pool to a second code takes the
-    # name away from the first code (`zzbodker`), and from the code of `boddef` or of the
-    # built-in table (`zzbodc2n`).
+    # From the tspice replay (F_BODCOD): a name given in the pool to a second code takes it
+    # from the first code (`zzbodker`) and from the `boddef` or built-in code (`zzbodc2n`).
     cases = [
         ["NAIF_BODY_CODE = ( 1011 1012 )", "NAIF_BODY_NAME = ( 'F_X' 'F_X' )"],
         ["NAIF_BODY_CODE = ( 1011 1012 1011 )", "NAIF_BODY_NAME = ( 'F_X' 'f_x' 'F_Y' )"],

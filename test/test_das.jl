@@ -1,6 +1,5 @@
-# Group 11: DAS files and the DLA segment list, against CSPICE. Each engine reads the files
-# that the other writes (in a temporary directory); the group also covers updates, comments,
-# the other byte order and every input check.
+# Group 11: DAS files and the DLA segment list against CSPICE; each engine reads the other's
+# files, also for updates, comments, the other byte order and input checks.
 
 # The default run compiles the test code at `@optlevel 0` (until the end of the file),
 # because compilation is most of its run time.
@@ -178,7 +177,7 @@ group("11. DAS files and DLA segment lists") do
         @test SPICE.dasec(ch) == rstrip.(comments)
         c_dascls(ch)
         @test SPICE.getfat(path) == ("DAS", "TEST") == getfat(path)
-        @test neo_das_data(path) == (ints, dps, chars) || bits_equal(neo_das_data(path)[2], dps)
+        @test alm_das_data(path) == (ints, dps, chars) || bits_equal(alm_das_data(path)[2], dps)
 
         # A scratch file (`dasops`) holds its data in memory: it has no path and its close
         # writes no file.
@@ -190,7 +189,7 @@ group("11. DAS files and DLA segment lists") do
         @test dasrdi(hs, 2, 3) == [8, 9] && dasrdd(hs, 1, 2) == [1.5, -2.5] && daslla(hs) == (0, 2, 3)
         dasllc(hs)
         @test !isopen(hs) && Set(readdir(dir)) == before
-        @test neo_kind(() -> dasrdi(hs, 1, 1)) === :dasnosuchhandle
+        @test alm_kind(() -> dasrdi(hs, 1, 1)) === :dasnosuchhandle
 
         # An empty file, and a file with one data type only.
         e = joinpath(dir, "empty.das")
@@ -261,15 +260,15 @@ group("11. DAS files and DLA segment lists") do
         @test dasec(h) == many
         # `dasopw` of a file that a handle has open signals FILEOPENCONFLICT, as
         # CSPICE does.
-        @test neo_kind(() -> dasopw(path)) === :fileopenconflict
+        @test alm_kind(() -> dasopw(path)) === :fileopenconflict
         dascls(h)
         h = dasopw(path)
-        @test neo_kind(() -> dasopw(path)) === :fileopenconflict
+        @test alm_kind(() -> dasopw(path)) === :fileopenconflict
         dascls(h)
         # `dasopw` claims the file before it reads it; a read that fails frees the claim.
         bad = joinpath(dir, "notdas.das")
         write(bad, fill(UInt8(0x78), 3000))
-        @test neo_kind(() -> dasopw(bad)) === neo_kind(() -> dasopw(bad)) !== :fileopenconflict
+        @test alm_kind(() -> dasopw(bad)) === alm_kind(() -> dasopw(bad)) !== :fileopenconflict
         ch = c_dasopw(path)
         @test c_kind(() -> c_dasopw(path)) === :fileopenconflict
         c_dascls(ch)
@@ -315,7 +314,7 @@ group("11. DAS files and DLA segment lists") do
             @test read(swapped) != read(src)
             ci, cd, cc = c_das_data(src)
             @test c_das_data(swapped)[1] == ci           # CSPICE accepts the converted file
-            ni, nd, nc = neo_das_data(swapped)
+            ni, nd, nc = alm_das_data(swapped)
             @test ni == ci
             @test bits_equal(nd, cd)
             @test nc == cc
@@ -421,35 +420,35 @@ group("11. DAS files and DLA segment lists") do
     @apart @testset "(g) input checks" begin
         missing_file = joinpath(dir, "does_not_exist.das")
         c_open_kind(p) = c_kind(() -> ccall((:dasopr_c, DSKLIB), Cvoid, (Cstring, Ref{Cint}), p, Ref{Cint}(0)))
-        @test neo_kind(() -> dasopr(missing_file)) === :filenotfound === c_open_kind(missing_file)
-        @test neo_kind(() -> dasopr(" ")) === :blankfilename
+        @test alm_kind(() -> dasopr(missing_file)) === :filenotfound === c_open_kind(missing_file)
+        @test alm_kind(() -> dasopr(" ")) === :blankfilename
         text = joinpath(dir, "text.tk")
         write(text, "KPL/FK\n\\begindata\nA = 1\n" * " "^1100)
-        @test neo_kind(() -> dasopr(text)) === :unknownfilarc === c_open_kind(text)
+        @test alm_kind(() -> dasopr(text)) === :unknownfilarc === c_open_kind(text)
         short = joinpath(dir, "short.das")
         write(short, read(cfile)[1:500])
-        @test neo_kind(() -> dasopr(short)) === :filereadfailed
+        @test alm_kind(() -> dasopr(short)) === :filereadfailed
         # A damaged FTP validation string, as a text-mode transfer leaves it.
         damaged = joinpath(dir, "damaged.bds")
         bytes = read(cfile)
         bytes[710] = 0x20
         write(damaged, bytes)
-        @test neo_kind(() -> dasopr(damaged)) === :ftpxfererror === c_open_kind(damaged)
+        @test alm_kind(() -> dasopr(damaged)) === :ftpxfererror === c_open_kind(damaged)
         # A directory that points outside the file.
         cut = joinpath(dir, "cut.bds")
         write(cut, read(cfile)[1:(end - 4096)])
-        @test neo_kind(() -> dasopr(cut)) === :baddasdirectory
+        @test alm_kind(() -> dasopr(cut)) === :baddasdirectory
         # A first directory record past the end of the file.
         one = joinpath(dir, "one.bds")
         write(one, read(cfile)[1:1024])
-        @test neo_kind(() -> dasopr(one)) === :dasfilereadfailed === c_open_kind(one)
+        @test alm_kind(() -> dasopr(one)) === :dasfilereadfailed === c_open_kind(one)
         # The binary file format: VAX is known but not supported; blanks are not known.
         for (bff, kind) in (("VAX-GFLT", :unsupportedbff), (" "^8, :unknownbff))
             bytes = read(cfile)
             bytes[85:92] = codeunits(bff)
             pb = joinpath(dir, "bff.bds")
             write(pb, bytes)
-            @test neo_kind(() -> dasopr(pb)) === kind === c_open_kind(pb)
+            @test alm_kind(() -> dasopr(pb)) === kind === c_open_kind(pb)
         end
         # Zeros in place of the format, as in a file from before N0052: the native
         # byte order, as `zzddhppf` assumes for a DAS file.
@@ -468,72 +467,70 @@ group("11. DAS files and DLA segment lists") do
 
         h = dasopr(cfile)
         lastc, lastd, lasti = daslla(h)
-        @test neo_kind(() -> dasrdi(h, 0, 3)) === :dasnosuchaddress
-        @test neo_kind(() -> dasrdi(h, 1, lasti + 1)) === :dasnosuchaddress
-        @test neo_kind(() -> dasrdd(h, lastd, lastd + 1)) === :dasnosuchaddress
-        @test neo_kind(() -> dasrdc(h, 1, 1)) === :dasnosuchaddress
-        @test neo_kind(() -> dasadi(h, Cint[1])) === :dasinvalidaccess
-        @test neo_kind(() -> dasadd(h, [1.0])) === :dasinvalidaccess
-        @test neo_kind(() -> dasadc(h, "a")) === :dasinvalidaccess
-        @test neo_kind(() -> dasudi(h, 1, 1, Cint[1])) === :dasinvalidaccess
+        @test alm_kind(() -> dasrdi(h, 0, 3)) === :dasnosuchaddress
+        @test alm_kind(() -> dasrdi(h, 1, lasti + 1)) === :dasnosuchaddress
+        @test alm_kind(() -> dasrdd(h, lastd, lastd + 1)) === :dasnosuchaddress
+        @test alm_kind(() -> dasrdc(h, 1, 1)) === :dasnosuchaddress
+        @test alm_kind(() -> dasadi(h, Cint[1])) === :dasinvalidaccess
+        @test alm_kind(() -> dasadd(h, [1.0])) === :dasinvalidaccess
+        @test alm_kind(() -> dasadc(h, "a")) === :dasinvalidaccess
+        @test alm_kind(() -> dasudi(h, 1, 1, Cint[1])) === :dasinvalidaccess
         # the address is checked before the access, as in SPICELIB (F_DAS of tspice)
-        @test neo_kind(() -> dasudi(h, 0, 1, Cint[1])) === :invalidaddress
-        @test neo_kind(() -> dasudc(h, 0, 1, "a")) === :invalidaddress
-        @test neo_kind(() -> dasac(h, ["a"])) === :dasinvalidaccess
-        @test neo_kind(() -> dasdc(h)) === :dasinvalidaccess
-        @test neo_kind(() -> dlabns(h)) === :dasinvalidaccess
+        @test alm_kind(() -> dasudi(h, 0, 1, Cint[1])) === :invalidaddress
+        @test alm_kind(() -> dasudc(h, 0, 1, "a")) === :invalidaddress
+        @test alm_kind(() -> dasac(h, ["a"])) === :dasinvalidaccess
+        @test alm_kind(() -> dasdc(h)) === :dasinvalidaccess
+        @test alm_kind(() -> dlabns(h)) === :dasinvalidaccess
         dascls(h)
         for f in (dashfn, dasrfr, daslla, dashfs, dasec, dlabfs, dlabbs)
-            @test neo_kind(() -> f(h)) === :dasnosuchhandle
+            @test alm_kind(() -> f(h)) === :dasnosuchhandle
         end
-        @test neo_kind(() -> dasrdi(h, 1, 1)) === :dasnosuchhandle
-        # The updates on a closed handle signal DASNOSUCHHANDLE, not
-        # `invalidaddress`: `dasudd` calls `daslla` first, which signals it before the
-        # addresses are checked.
-        @test neo_kind(() -> dasudd(h, 1, 1, [1.0])) === :dasnosuchhandle
-        @test neo_kind(() -> dasudi(h, 1, 1, Cint[1])) === :dasnosuchhandle
-        @test neo_kind(() -> dasudc(h, 1, 1, "a")) === :dasnosuchhandle
+        @test alm_kind(() -> dasrdi(h, 1, 1)) === :dasnosuchhandle
+        # The updates on a closed handle signal DASNOSUCHHANDLE, not `invalidaddress`:
+        # `dasudd` calls `daslla` first, which signals it before the addresses are checked.
+        @test alm_kind(() -> dasudd(h, 1, 1, [1.0])) === :dasnosuchhandle
+        @test alm_kind(() -> dasudi(h, 1, 1, Cint[1])) === :dasnosuchhandle
+        @test alm_kind(() -> dasudc(h, 1, 1, "a")) === :dasnosuchhandle
         @test occursin("closed", sprint(show, h))
 
-        @test neo_kind(() -> dasonw(cfile, "TEST", "x", 0)) === :fileopenfail
+        @test alm_kind(() -> dasonw(cfile, "TEST", "x", 0)) === :fileopenfail
         # The file is not damaged
         @test isfile(cfile) && getfat(cfile) == ("DAS", "DSK")
-        @test neo_kind(() -> dasonw(" ", "TEST", "x", 0)) === :blankfilename
-        @test neo_kind(() -> dasonw(joinpath(dir, "n1.das"), " ", "x", 0)) === :blankfiletype
-        @test neo_kind(() -> dasonw(joinpath(dir, "n2.das"), "T\x01", "x", 0)) === :illegalcharacter
-        @test neo_kind(() -> dasonw(joinpath(dir, "n3.das"), "TEST", "x", -1)) === :invalidcount
-        @test neo_kind(() -> dlaopn(joinpath(dir, "n4.das"), "DSK", "x", -1)) === :badrecordcount
+        @test alm_kind(() -> dasonw(" ", "TEST", "x", 0)) === :blankfilename
+        @test alm_kind(() -> dasonw(joinpath(dir, "n1.das"), " ", "x", 0)) === :blankfiletype
+        @test alm_kind(() -> dasonw(joinpath(dir, "n2.das"), "T\x01", "x", 0)) === :illegalcharacter
+        @test alm_kind(() -> dasonw(joinpath(dir, "n3.das"), "TEST", "x", -1)) === :invalidcount
+        @test alm_kind(() -> dlaopn(joinpath(dir, "n4.das"), "DSK", "x", -1)) === :badrecordcount
         @test !any(isfile, joinpath.(dir, ["n1.das", "n2.das", "n3.das", "n4.das"]))
         # I/O failures: a missing directory, and the directory of a file open for writing
         # removed before the close (the handle stays open).
-        @test neo_kind(() -> dasonw(joinpath(dir, "nodir", "n5.das"), "TEST", "x", 0)) === :fileopenfail
+        @test alm_kind(() -> dasonw(joinpath(dir, "nodir", "n5.das"), "TEST", "x", 0)) === :fileopenfail
         gone = mktempdir()
         g = dasonw(joinpath(gone, "g.das"), "TEST", "x", 0)
         if !Sys.iswindows()     # Windows cannot remove a directory with an open file
             rm(gone; recursive = true)
-            @test neo_kind(() -> dascls(g)) === :daswritefail
+            @test alm_kind(() -> dascls(g)) === :daswritefail
             @test g.isopen
             mkpath(gone)
         end
         dascls(g)
         @test getfat(joinpath(gone, "g.das"))[1] == "DAS"
         w = dasonw(joinpath(dir, "w.das"), "TEST", "x", 0)
-        @test neo_kind(() -> dasac(w, String[])) === :invalidargument
-        @test neo_kind(() -> dasac(w, ["tab\there"])) === :illegalcharacter
-        @test neo_kind(() -> dasudd(w, 1, 2, [1.0, 2.0])) === :invalidaddress
+        @test alm_kind(() -> dasac(w, String[])) === :invalidargument
+        @test alm_kind(() -> dasac(w, ["tab\there"])) === :illegalcharacter
+        @test alm_kind(() -> dasudd(w, 1, 2, [1.0, 2.0])) === :invalidaddress
         # `dasadi` of a value that does not fit in 32 bits throws
         # `:valueoutofrange` and appends none of the values.
         dasadi(w, [7, 8])
-        @test neo_kind(() -> dasadi(w, [1, 2^40])) === :valueoutofrange
-        @test neo_kind(() -> dasudi(w, 1, 2, [3, 2^40])) === :valueoutofrange
-        @test neo_kind(() -> dasudi(w, 1, 2, [3])) === :badarg
+        @test alm_kind(() -> dasadi(w, [1, 2^40])) === :valueoutofrange
+        @test alm_kind(() -> dasudi(w, 1, 2, [3, 2^40])) === :valueoutofrange
+        @test alm_kind(() -> dasudi(w, 1, 2, [3])) === :badarg
         @test (daslla(w)[3], dasrdi(w, 1, 2)) == (2, [7, 8])
         @test occursin("write", sprint(show, w))
         dascls(w)
 
-        # Updates outside the address spaces give the error kinds of CSPICE
-        # (`dasudd`, `dasudi`); then the same inside, with `dasudc`, on two copies of one
-        # file.
+        # Updates outside the address spaces give the CSPICE error kinds (`dasudd`,
+        # `dasudi`); then the same inside, with `dasudc`, on two copies of one file.
         cp(joinpath(dir, "generic.das"), joinpath(dir, "upd_c.das"))
         cp(joinpath(dir, "generic.das"), joinpath(dir, "upd_a.das"))
         ch = c_dasopw(joinpath(dir, "upd_c.das"))
@@ -556,10 +553,10 @@ group("11. DAS files and DLA segment lists") do
             )
         )
         for (f, l) in ((0, 1), (lasti, lasti + 1), (lasti + 2, lasti + 1), (lasti, lasti - 1))
-            @test neo_kind(() -> dasudi(h, f, l, zeros(Int, 4))) === c_udi(f, l)
+            @test alm_kind(() -> dasudi(h, f, l, zeros(Int, 4))) === c_udi(f, l)
         end
         for (f, l) in ((0, 1), (lastd, lastd + 1), (lastd + 2, lastd + 1), (lastd, lastd - 1))
-            @test neo_kind(() -> dasudd(h, f, l, zeros(4))) === c_udd(f, l)
+            @test alm_kind(() -> dasudd(h, f, l, zeros(4))) === c_udd(f, l)
         end
         c_udc(f, l, data) = c_kind(
             () -> ccall(
@@ -570,10 +567,10 @@ group("11. DAS files and DLA segment lists") do
             )
         )
         for (f, l) in ((0, 1), (lastc, lastc + 1), (lastc + 2, lastc + 1), (lastc, lastc - 1))
-            @test neo_kind(() -> dasudc(h, f, l, "abcd")) === c_udc(f, l, "abcd")
+            @test alm_kind(() -> dasudc(h, f, l, "abcd")) === c_udc(f, l, "abcd")
         end
         @test c_udi(lasti + 2, lasti + 1) === :invalidaddress
-        @test neo_kind(() -> dasudc(h, 1, 3, "ab")) === :badarg
+        @test alm_kind(() -> dasudc(h, 1, 3, "ab")) === :badarg
         # The same updates with both libraries give the same file; a longer string is cut.
         @test c_udc(lastc - 2, lastc, "XYZ") === :none
         dasudc(h, lastc - 2, lastc, "XYZW")
@@ -589,9 +586,8 @@ group("11. DAS files and DLA segment lists") do
     end
 
     @apart @testset "(h) a closed file can be deleted" begin
-        # `dascls` of a read handle releases the memory maps, because Windows cannot delete
-        # a mapped file. `file_held` (Linux only) reads the open files and maps; on Windows
-        # `rm` is the check.
+        # `dascls` of a read handle releases the memory maps, since Windows cannot delete a
+        # mapped file. `file_held` (Linux) reads open files and maps; Windows: `rm`.
         path = joinpath(dir, "released.bds")
         dskcls(dskopn(path, "released", 0))
         @test !file_held(path)

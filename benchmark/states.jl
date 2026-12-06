@@ -1,19 +1,18 @@
-# State benchmark of Almanac, CSPICE (SPICE.jl) and ANISE (anise_jll, optional; see
-# `anise.jl`): 100 epochs on de440s.bsp, Earth relative to Moon, J2000. The engines are
-# compared first. ALMANAC_BENCH_ANISE_THREADS=1 adds the threaded ANISE row.
+# State benchmark: Almanac, CSPICE, ANISE (optional); `ALMANAC_BENCH_ANISE_THREADS=1`: more.
 #     julia --startup-file=no --threads=8 --project=benchmark benchmark/states.jl
 
 include("common.jl")
 include("anise.jl")
 using Almanac
 import SPICE
+include("loops.jl")
 
 require_kernels(Kernels.DE440S)
 
 const EARTH, MOON, SUN, J2000 = 399, 301, 10, 1
 
 # One loop per call form. Every loop sums one component, so the calls are not removed.
-function loop_neo_names(ctx, epochs)
+function loop_alm_names(ctx, epochs)
     acc = 0.0
     for et in epochs
         s, _ = spkezr(ctx, "EARTH", et, "J2000", "NONE", "MOON")
@@ -21,7 +20,7 @@ function loop_neo_names(ctx, epochs)
     end
     return acc
 end
-function loop_neo_ids(ctx, epochs, targ, obs)
+function loop_alm_ids(ctx, epochs, targ, obs)
     acc = 0.0
     for et in epochs
         s, _ = spkezr(ctx, targ, et, J2000, "NONE", obs)
@@ -29,7 +28,7 @@ function loop_neo_ids(ctx, epochs, targ, obs)
     end
     return acc
 end
-function loop_neo_default(epochs)
+function loop_alm_default(epochs)
     acc = 0.0
     for et in epochs
         s, _ = spkezr(EARTH, et, J2000, "NONE", MOON)
@@ -37,34 +36,10 @@ function loop_neo_default(epochs)
     end
     return acc
 end
-function loop_neo_ks(ks, epochs)
+function loop_alm_ks(ks, epochs)
     acc = 0.0
     for et in epochs
         s, _ = spkezr(ks, EARTH, et, J2000, "NONE", MOON)
-        acc += s[1]
-    end
-    return acc
-end
-function loop_neo_der(ctx, epochs, v::Val{N}) where {N}
-    acc = 0.0
-    for et in epochs
-        jet = spkder(ctx, EARTH, et, J2000, MOON, v)
-        acc += jet[N + 1][1]
-    end
-    return acc
-end
-function loop_cspice_ezr(epochs, targ, obs)
-    acc = 0.0
-    for et in epochs
-        s, _ = SPICE.spkezr(targ, et, "J2000", "NONE", obs)
-        acc += s[1]
-    end
-    return acc
-end
-function loop_cspice_geo(epochs, targ, obs)
-    acc = 0.0
-    for et in epochs
-        s, _ = SPICE.spkgeo(targ, et, "J2000", obs)
         acc += s[1]
     end
     return acc
@@ -100,7 +75,7 @@ function check_agreement(ctx, alm, epochs, targ, obs)
     end
     @assert dn <= 1.0e-4 && vn <= 1.0e-9 "Almanac differs from CSPICE: $dn km, $vn km/s"
     @assert da <= 1.0e-4 && va <= 1.0e-9 "ANISE differs from CSPICE: $da km, $va km/s"
-    return (; neo_km = dn, neo_kms = vn, anise_km = da, anise_kms = va)
+    return (; alm_km = dn, alm_kms = vn, anise_km = da, anise_kms = va)
 end
 
 "Queries per second of `query(i)` for `total` queries on `nt` tasks (static chunks)."
@@ -151,45 +126,45 @@ function main()
     agree2 = check_agreement(ctx, alm, epochs, MOON, SUN)
     @printf(
         "agreement with CSPICE, Earth rel. Moon: Almanac %.2e km %.2e km/s; ANISE %.2e km %.2e km/s\n",
-        agree.neo_km, agree.neo_kms, agree.anise_km, agree.anise_kms
+        agree.alm_km, agree.alm_kms, agree.anise_km, agree.anise_kms
     )
     @printf(
         "agreement with CSPICE, Moon rel. Sun:   Almanac %.2e km %.2e km/s; ANISE %.2e km %.2e km/s\n",
-        agree2.neo_km, agree2.neo_kms, agree2.anise_km, agree2.anise_kms
+        agree2.alm_km, agree2.alm_kms, agree2.anise_km, agree2.anise_kms
     )
 
     rows = Row[]
     g = "Earth rel. Moon, ordered"
-    push!(rows, bench_row(g, "Almanac spkezr, integer IDs, context", loop_neo_ids, ctx, epochs, EARTH, MOON; n))
-    push!(rows, bench_row(g, "Almanac spkezr, names, context", loop_neo_names, ctx, epochs; n))
-    push!(rows, bench_row(g, "Almanac spkezr, integer IDs, default context", loop_neo_default, epochs; n))
-    push!(rows, bench_row(g, "Almanac spkezr, integer IDs, KernelSet", loop_neo_ks, ks, epochs; n))
+    push!(rows, bench_row(g, "Almanac spkezr, integer IDs, context", loop_alm_ids, ctx, epochs, EARTH, MOON; n))
+    push!(rows, bench_row(g, "Almanac spkezr, names, context", loop_alm_names, ctx, epochs; n))
+    push!(rows, bench_row(g, "Almanac spkezr, integer IDs, default context", loop_alm_default, epochs; n))
+    push!(rows, bench_row(g, "Almanac spkezr, integer IDs, KernelSet", loop_alm_ks, ks, epochs; n))
     for N in 0:3
-        push!(rows, bench_row(g, "Almanac spkder Val($N)", loop_neo_der, ctx, epochs, Val(N); n))
+        push!(rows, bench_row(g, "Almanac spkder Val($N)", loop_alm_spkder, ctx, epochs, EARTH, J2000, nothing, MOON, Val(N); n))
     end
-    push!(rows, bench_row(g, "CSPICE spkezr (SPICE.jl, names)", loop_cspice_ezr, epochs, "EARTH", "MOON"; n))
-    push!(rows, bench_row(g, "CSPICE spkgeo (SPICE.jl, integer IDs)", loop_cspice_geo, epochs, EARTH, MOON; n))
+    push!(rows, bench_row(g, "CSPICE spkezr (SPICE.jl, names)", loop_cspice_ezr, epochs, "EARTH", "J2000", "NONE", "MOON"; n))
+    push!(rows, bench_row(g, "CSPICE spkgeo (SPICE.jl, integer IDs)", loop_cspice_geo, epochs, EARTH, "J2000", MOON, 1; n))
     alm === nothing ||
         push!(rows, bench_row(g, "ANISE spk_ezr (C interface)", loop_anise, alm, epochs, EARTH, MOON, out; n))
 
     g = "Earth rel. Moon, random order"
-    push!(rows, bench_row(g, "Almanac spkezr, integer IDs, context", loop_neo_ids, ctx, shuffled, EARTH, MOON; n))
-    push!(rows, bench_row(g, "CSPICE spkezr (SPICE.jl, names)", loop_cspice_ezr, shuffled, "EARTH", "MOON"; n))
-    push!(rows, bench_row(g, "CSPICE spkgeo (SPICE.jl, integer IDs)", loop_cspice_geo, shuffled, EARTH, MOON; n))
+    push!(rows, bench_row(g, "Almanac spkezr, integer IDs, context", loop_alm_ids, ctx, shuffled, EARTH, MOON; n))
+    push!(rows, bench_row(g, "CSPICE spkezr (SPICE.jl, names)", loop_cspice_ezr, shuffled, "EARTH", "J2000", "NONE", "MOON"; n))
+    push!(rows, bench_row(g, "CSPICE spkgeo (SPICE.jl, integer IDs)", loop_cspice_geo, shuffled, EARTH, "J2000", MOON, 1; n))
     alm === nothing ||
         push!(rows, bench_row(g, "ANISE spk_ezr (C interface)", loop_anise, alm, shuffled, EARTH, MOON, out; n))
 
     g = "Earth rel. Moon, 60 s apart"
-    push!(rows, bench_row(g, "Almanac spkezr, integer IDs, context", loop_neo_ids, ctx, dense, EARTH, MOON; n))
-    push!(rows, bench_row(g, "CSPICE spkezr (SPICE.jl, names)", loop_cspice_ezr, dense, "EARTH", "MOON"; n))
-    push!(rows, bench_row(g, "CSPICE spkgeo (SPICE.jl, integer IDs)", loop_cspice_geo, dense, EARTH, MOON; n))
+    push!(rows, bench_row(g, "Almanac spkezr, integer IDs, context", loop_alm_ids, ctx, dense, EARTH, MOON; n))
+    push!(rows, bench_row(g, "CSPICE spkezr (SPICE.jl, names)", loop_cspice_ezr, dense, "EARTH", "J2000", "NONE", "MOON"; n))
+    push!(rows, bench_row(g, "CSPICE spkgeo (SPICE.jl, integer IDs)", loop_cspice_geo, dense, EARTH, "J2000", MOON, 1; n))
     alm === nothing ||
         push!(rows, bench_row(g, "ANISE spk_ezr (C interface)", loop_anise, alm, dense, EARTH, MOON, out; n))
 
     g = "Moon rel. Sun, ordered"
-    push!(rows, bench_row(g, "Almanac spkezr, integer IDs, context", loop_neo_ids, ctx, epochs, MOON, SUN; n))
-    push!(rows, bench_row(g, "CSPICE spkezr (SPICE.jl, names)", loop_cspice_ezr, epochs, "MOON", "SUN"; n))
-    push!(rows, bench_row(g, "CSPICE spkgeo (SPICE.jl, integer IDs)", loop_cspice_geo, epochs, MOON, SUN; n))
+    push!(rows, bench_row(g, "Almanac spkezr, integer IDs, context", loop_alm_ids, ctx, epochs, MOON, SUN; n))
+    push!(rows, bench_row(g, "CSPICE spkezr (SPICE.jl, names)", loop_cspice_ezr, epochs, "MOON", "J2000", "NONE", "SUN"; n))
+    push!(rows, bench_row(g, "CSPICE spkgeo (SPICE.jl, integer IDs)", loop_cspice_geo, epochs, MOON, "J2000", SUN, 1; n))
     alm === nothing ||
         push!(rows, bench_row(g, "ANISE spk_ezr (C interface)", loop_anise, alm, epochs, MOON, SUN, out; n))
 
@@ -237,8 +212,8 @@ function main()
 
         | Query | Almanac km | Almanac km/s | ANISE km | ANISE km/s |
         |---|---:|---:|---:|---:|
-        | Earth rel. Moon | $(@sprintf("%.2e", agree.neo_km)) | $(@sprintf("%.2e", agree.neo_kms)) | $(@sprintf("%.2e", agree.anise_km)) | $(@sprintf("%.2e", agree.anise_kms)) |
-        | Moon rel. Sun | $(@sprintf("%.2e", agree2.neo_km)) | $(@sprintf("%.2e", agree2.neo_kms)) | $(@sprintf("%.2e", agree2.anise_km)) | $(@sprintf("%.2e", agree2.anise_kms)) |
+        | Earth rel. Moon | $(@sprintf("%.2e", agree.alm_km)) | $(@sprintf("%.2e", agree.alm_kms)) | $(@sprintf("%.2e", agree.anise_km)) | $(@sprintf("%.2e", agree.anise_kms)) |
+        | Moon rel. Sun | $(@sprintf("%.2e", agree2.alm_km)) | $(@sprintf("%.2e", agree2.alm_kms)) | $(@sprintf("%.2e", agree2.anise_km)) | $(@sprintf("%.2e", agree2.anise_kms)) |
 
         ## Time per query
 

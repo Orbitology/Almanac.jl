@@ -104,6 +104,9 @@ calls that change a context or set or read one of its settings take only a conte
   exception: they return the values themselves, so they have no `found` flag and throw
   `SpiceError(:kernelvarnotfound)` for a missing variable. [`expool`](@ref) and
   [`dtpool`](@ref) test first.
+- [`ekfind`](@ref) and [`ekpsel`](@ref) throw `SpiceError(:invalidquery)` with the
+  message of CSPICE for a query that is not valid, where `ekfind_c` and `ekpsel_c`
+  return an error flag and a message.
 
 ## File handles and files open for write
 

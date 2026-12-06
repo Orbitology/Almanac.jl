@@ -22,8 +22,8 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
         a, p = ang * rand(rng), 2pi * rand(rng)
         return cos(a) * z + sin(a) * (cos(p) * x + sin(p) * y)
     end
-    function check(label, neo, ora)
-        w = neo()
+    function check(label, alm, ora)
+        w = alm()
         ok = gf_compare(label, w, ora())
         @test ok
         found[label] = get(found, label, 0) + wncard(w)
@@ -221,7 +221,7 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
         point_camera!(ctx, [0.0, 0.0, 1.0], 0.0)
         cn = Window([0.0, 2 * day])
         c = collect(cn)
-        both(kind, neo, ora) = (@test neo_kind(neo) === kind; @test GFO.kind(ora) === kind)
+        both(kind, alm, ora) = (@test alm_kind(alm) === kind; @test GFO.kind(ora) === kind)
         # inst, target, tshape, tframe, abcorr, obsrvr, step
         good = ("GEO_RECT", "MOON", "ELLIPSOID", "IAU_MOON", "LT+S", "EARTH", 600.0)
         with(p...) = (d = Dict(p); ntuple(k -> get(d, k, good[k]), length(good)))
@@ -315,9 +315,9 @@ isdefined(@__MODULE__, :GEOLIB) || include("geomfixtures.jl")
                 () -> GFO.gfrfov("GEO_CIRCLE", ray, "J2000", "S", "EARTH", 60.0, c),
             ),
         )
-        for (name, neo, ora) in cases2
-            @test gf_compare("timing", neo(), ora())
-            tn, to = gf_time(neo), gf_time(ora)
+        for (name, alm, ora) in cases2
+            @test gf_compare("timing", alm(), ora())
+            tn, to = gf_time(alm), gf_time(ora)
             measured(
                 @sprintf(
                     "  %-66s Almanac %8.2f ms  CSPICE %8.2f ms  ratio %.2f", name,

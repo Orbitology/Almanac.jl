@@ -1,7 +1,5 @@
-# Group 9: aberration corrections against CSPICE, as the relative norm of the difference
-# from the CSPICE vector. The agreement is near 1e-13: a light-time corrected state is the
-# difference of two barycentric vectors, and one ulp of a barycentric coordinate is 8e-14 of
-# the Earth-Moon distance.
+# Group 9: aberration corrections against CSPICE, relative norm of the difference (~1e-13):
+# a light-time state subtracts barycentric vectors; one ulp of those is 8e-14 Moon distance.
 
 # The default run compiles the test code of this group at `@optlevel 0` (until the end of
 # the file), because compilation is most of its run time.
@@ -14,8 +12,7 @@ const AB_CORRECTIONS = ("LT", "LT+S", "CN", "CN+S", "XLT", "XLT+S", "XCN", "XCN+
 
 "Thresholds on the largest relative difference of position, velocity and light time."
 # Velocity with `+S`: `spkacs` takes the observer acceleration from two velocities 2 s
-# apart; one ulp of 30 km/s moves it by 3e-15 km/s^2, and the derivative multiplies that by
-# |r| / c.
+# apart: one ulp of 30 km/s moves it by 3e-15 km/s^2, times |r| / c in the derivative.
 const AB_TOL_INERTIAL = (pos = 2.0e-12, vel = 5.0e-11, lt = 2.0e-12)
 # Body-fixed frames add the rounding of the prime-meridian angle (`TOL_BODYFIXED`).
 const AB_TOL_BODYFIXED = (pos = 1.0e-9, vel = 1.0e-9, lt = 2.0e-12)
@@ -80,7 +77,7 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
     rng = MersenneTwister(SEED + 9)
     set = Kernels.full_set()
     oracle_load(set)
-    ctx = neo_context(set)
+    ctx = alm_context(set)
     # The light time moves the target epoch by up to 5 hours and the stellar aberration
     # needs the observer at ± 1 s: stay one day inside the coverage.
     span = (DE440S_COVERAGE[1] + 86400.0, DE440S_COVERAGE[2] - 86400.0)
@@ -122,10 +119,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
         @test throws_kind(() -> spkezr(ctx, 301, 0.0, "J2000", "RL+S", 399), :invalidoption)
         @test throws_kind(() -> spkpos(ctx, 301, 0.0, "J2000", "RL+S", 399), :spkinvalidoption)
         @test throws_kind(() -> spkder(ctx, 301, 0.0, "J2000", "RL+S", 399, Val(1)), :invalidoption)
-        # The checks run in the order of CSPICE: the strings, then the body
-        # names, then in `spkezr` the correction, and in `spkpos` the frame and observer
-        # data before it. `ckind` gives the short error kind of `spkezr_c` or `spkpos_c`
-        # (SPICE.jl gives the long message only).
+        # CSPICE checks strings, body names, then correction (`spkezr`) or frame (`spkpos`).
+        # `ckind` gives the short error kind (SPICE.jl gives the long message).
         function ckind(call, targ, ref, ab, obs)
             out, lt = zeros(6), Ref(0.0)
             if call === :spkezr
@@ -195,9 +190,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
         end
     end
 
-    # The light time is `vnorm_` of the position (scaled by the largest
-    # component) over `clight_`, and `zzstelab_` scales the same way. Both are equal to the
-    # last bit.
+    # The light time is `vnorm_` (scaled by the largest component) over `clight_`;
+    # `zzstelab_` scales alike: equal to the last bit.
     @apart @testset "light time and zzstelab_ to the last bit" begin
         r2 = MersenneTwister(SEED + 901)
         fails = Failures()
@@ -503,9 +497,8 @@ group("9. aberration corrections", Kernels.FULL_SET_FILES...) do
                 pos(t) = spkpos(ctx, targ, t, ref, ab, obs)[1]
                 ad = ab_ad_jet(pos, et)
                 jet = spkder(ctx, targ, et, ref, ab, obs, Val(3))
-                # Order 0 is the position of spkezr. In CSPICE spkezr and spkpos differ for
-                # converged forms: spkltc may stop after one iteration, spkapo always makes
-                # three (up to 2.0e-11 relative).
+                # Order 0 is the position of spkezr; CSPICE spkezr and spkpos differ for
+                # converged forms (spkltc may stop after one iteration, spkapo does three).
                 ezr = spkezr(ctx, targ, et, ref, ab, obs)[1][SOneTo(3)]
                 worst[1] = max(worst[1], ab_reldiff(jet[1], ezr))
                 worst[2:4] .= max.(worst[2:4], [ab_reldiff(jet[k], ad[k]) for k in 2:4])

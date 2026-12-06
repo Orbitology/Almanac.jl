@@ -1,5 +1,4 @@
-# Group: spacecraft clocks (SCLK type 1) against CSPICE; the SCLK kernel is written by
-# `test/ckfixtures.jl`.
+# Group: spacecraft clocks (SCLK type 1) against CSPICE (kernel: `test/ckfixtures.jl`).
 # Error measures: seconds for ET, ticks for encoded SCLK; strings must be equal.
 
 import ForwardDiff
@@ -11,9 +10,8 @@ isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
 
 isdefined(@__MODULE__, :CKFix) || include("ckfixtures.jl")
 
-# ET is below 4e9 s at the end of the last partition (one unit in the last place 5e-7 s).
-# The engines do the same operations, so the measured difference is 0; the thresholds leave
-# room for a `sin` that differs in the last place (TDT clock).
+# ET is below 4e9 s at the end of the last partition (one ulp 5e-7 s); the engines do the
+# same operations, so the difference is 0; thresholds allow a `sin` last-place difference.
 const SCLK_TOL_ET = 1.0e-7          # seconds, over the whole clock range
 # Ticks, continuous conversion over the whole clock range
 const SCLK_TOL_TICKS = 1.0e-6
@@ -22,9 +20,9 @@ const SCLK_TOL_TICKS = 1.0e-6
 sclk_mxtick(pstart, pstop) = sum(round.(pstop .- pstart))
 
 "True if both engines throw, or both return and `same(a, b)` holds."
-function agree(same, neo, oracle)
+function agree(same, alm, oracle)
     a = try
-        neo()
+        alm()
     catch e
         e isa Almanac.SpiceError || rethrow()
         nothing
@@ -47,7 +45,7 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
     rng = MersenneTwister(SEED + 9)
     set = [Kernels.LSK, CKFix.sclk_kernel()]
     oracle_load(set)
-    ctx = neo_context(set)
+    ctx = alm_context(set)
     ks = KernelSet(ctx)
     clocks = (
         (CKFix.SC_TDB, CKFix.TDB_PSTART, CKFix.TDB_PSTOP, CKFix.TDB_COEF),
@@ -200,7 +198,7 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
         @test throws_kind(() -> sctype(ctx, -5), :kernelvarnotfound)
         @test throws_kind(() -> scpart(ctx, -5), :kernelvarnotfound)
         # A clock of another type than 1 has no conversion, as in CSPICE.
-        other = neo_context([CKFix.sclk_kernel()])
+        other = alm_context([CKFix.sclk_kernel()])
         lmpool(other, ["SCLK_DATA_TYPE_90 = ( 2 )"])
         @test sctype(other, -90) == 2
         @test throws_kind(() -> sct2e(other, -90, 0.0), :notsupported)
@@ -215,10 +213,8 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
             ]
         )
         @test throws_kind(() -> sct2e(other, -96, 1000.0), :kernelvarnotfound)
-        # A clock of type 1 whose partition start and end lists have different lengths
-        # (`zzscup01` signals NUMPARTSUNEQUAL), one that has its type only, and one with a
-        # zero modulus (`scld01` signals VALUEOUTOFRANGE). All are set in the pool of the two
-        # engines and removed from that of CSPICE afterwards.
+        # A type 1 clock whose partition start and end lists differ in length (`zzscup01`),
+        # one with its type only, one with a zero modulus (`scld01`).
         lines = [
             "SCLK_DATA_TYPE_91 = ( 1 )", "SCLK01_TIME_SYSTEM_91 = ( 1 )",
             "SCLK01_N_FIELDS_91 = ( 2 )", "SCLK01_MODULI_91 = ( 4294967296 256 )",
@@ -265,16 +261,14 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
             foreach(l -> SPICE.dvpool(String(strip(first(split(l, '='))))), lines)
         end
         # The TDT clock needs the leap-second kernel; the TDB clock does not.
-        bare = neo_context([CKFix.sclk_kernel()])
+        bare = alm_context([CKFix.sclk_kernel()])
         @test throws_kind(() -> sct2e(bare, CKFix.SC_TDT, 1000.0), :missingtimeinfo)
         @test sct2e(bare, sc, 1000.0) == sct2e(ctx, sc, 1000.0)
     end
 
     @apart @testset "scfmt where ticks / modulus rounds up to a whole number" begin
-        # A field of 1e9 (nanoseconds). Above about 9e18 ticks the quotient x / 1e9 can
-        # round up to k, so `DMOD` of f2c is negative and its magnitude is printed; the
-        # exact remainder counts y - 1024 ticks twice (Almanac wrote "999999488" where
-        # CSPICE writes "000001024").
+        # A field of 1e9 (nanoseconds): above about 9e18 ticks x / 1e9 can round up to k, so
+        # f2c `DMOD` is negative and prints its magnitude; `rem` counts y - 1024 twice.
         lines = [
             "SCLK_KERNEL_ID = ( @2000-01-01 )", "SCLK_DATA_TYPE_91 = ( 1 )",
             "SCLK01_TIME_SYSTEM_91 = ( 1 )", "SCLK01_N_FIELDS_91 = ( 2 )",
@@ -283,7 +277,7 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
             "SCLK_PARTITION_END_91 = ( 1.0E20 )", "SCLK01_COEFFICIENTS_91 = ( 0.0 0.0 1.0 )",
         ]
         names = [String(strip(first(split(l, '=')))) for l in lines[2:end]]
-        nano = neo_context(String[])
+        nano = alm_context(String[])
         lmpool(nano, lines)
         try
             SPICE.lmpool(lines)
@@ -313,7 +307,7 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
             "SCLK01_COEFFICIENTS_96 = ( 0.0 -1.0E8 1.0 900000.0 -9.90E7 2.0 )",
         ]
         names = [String(strip(first(split(l, '=')))) for l in lines[2:end]]
-        frac = neo_context(String[])
+        frac = alm_context(String[])
         lmpool(frac, lines)
         try
             SPICE.lmpool(lines)
@@ -339,7 +333,7 @@ group("9. spacecraft clocks against CSPICE", Kernels.LSK) do
             "SCLK_PARTITION_END_94 = ( 1.0E19 )", "SCLK01_COEFFICIENTS_94 = ( 0.0 0.0 1.0 )",
         ]
         names = [String(strip(first(split(l, '=')))) for l in lines[2:end]]
-        big = neo_context(String[])
+        big = alm_context(String[])
         lmpool(big, lines)
         try
             SPICE.lmpool(lines)

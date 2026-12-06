@@ -105,12 +105,13 @@ arguments `from`, `to` and `et` are those of [`pxform`](@ref). Order 0 is the ma
 `pxform`, and every higher order is the exact derivative of that matrix as a function
 of `et`.
 
-Order 1 is the derivative block of [`sxform`](@ref), except where `sxform` follows the
-rates of CSPICE. By frame class:
+Order 1 is the derivative block of [`sxform`](@ref), except in the frames where the
+table gives another block for `sxform`, which follows the rates of CSPICE. By frame:
 
 | Frame | `pxder` differentiates | Derivative block of `sxform` |
 |:---|:---|:---|
-| Inertial, PCK, fixed offset | the rotation | the same |
+| Inertial, fixed offset, text PCK, binary PCK types 2 and 20 | the rotation | the same |
+| Binary PCK type 3 | the angle series | the angular velocity series of the segment |
 | CK (class 3) | the interpolation of the CK segment, composed with the clock conversion of `sce2c`; the stored angular velocity is not used | built from the stored angular velocity; only segments that have one are used |
 | Dynamic (class 5), mean equator or mean ecliptic and equinox of date | the precession and obliquity series | the same |
 | Dynamic, true equator and equinox of date | the precession, nutation and obliquity series, with all terms | the nutation rates of CSPICE, which omit the drift of the coefficients |

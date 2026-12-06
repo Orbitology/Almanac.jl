@@ -1,6 +1,5 @@
-# Running an encoded EK query on a `KernelSet`: the search of `eksrch` (`ekqmgr.c`), made on
-# the row sets of the snapshot, so that it runs on many threads. The five CSPICE differences
-# that `compat` reproduces are in docs/porting/cspice_defects.md, "EK queries".
+# Runs an encoded EK query on a `KernelSet`: the `eksrch` search (`ekqmgr.c`) on the row
+# sets of the snapshot, on many threads. CSPICE differences: docs/porting/cspice_defects.md.
 
 # The operator codes `_EKQ_*` of `query_parse.jl` are also the codes of a comparison result.
 const _EK_MAXSTR = 1024           # characters of a string that take part in a comparison
@@ -872,11 +871,10 @@ and many tasks can read one result at the same time. It is never modified.
 
 # Examples
 ```julia
-result, failed, errmsg = ekfind("SELECT NAME, RADIUS FROM MOONS ORDER BY NAME")
-failed && throw(ArgumentError(errmsg))
+result = ekfind("SELECT NAME, RADIUS FROM MOONS ORDER BY NAME")
 for row in 1:length(result)
-    name, _, _ = ekgc(result, 1, row)
-    radius, isnull, _ = ekgd(result, 2, row)
+    name, _ = ekgc(result, 1, row)
+    radius, isnull = ekgd(result, 2, row)
     println(name, " ", isnull ? "unknown" : radius)
 end
 ```
@@ -896,11 +894,6 @@ Base.length(r::EKResult) = r.nmrows
 Base.show(io::IO, r::EKResult) = print(
     io, "EKResult(", r.nmrows, " rows, columns ",
     join(r.selname, ", "), ")"
-)
-
-_ek_empty_result() = EKResult(
-    0, _EKQSeg[], Matrix{Int32}(undef, 0, 0),
-    Matrix{Int32}(undef, 0, 0), Int[], Int[], Symbol[], String[]
 )
 
 """

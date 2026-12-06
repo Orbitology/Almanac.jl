@@ -764,9 +764,8 @@ function _normalize_ascii(s::Union{String, SubString{String}})::String
 end
 
 # --- NameTable: lookup of a name without building its normalized form ------------------
-# The hash and the comparison read the bytes that `normalize_name` would make from the
-# bytes of the name as given. A key is already normalized; a name that is not ASCII is
-# normalized first.
+# The hash and the comparison read the bytes that `normalize_name` would make from the name
+# as given; a key is already normalized, a name that is not ASCII is normalized first.
 
 """
     _name_hash(cu) -> (h::UInt64, ascii::Bool)
@@ -939,9 +938,8 @@ function build_names(pool::AbstractDict{String, PoolValue})
     )
     normalized = map(normalize_name, names)
     any(isempty, normalized) && throw(SpiceError(:blanknameassigned, "NAIF_BODY_NAME has a blank name"))
-    # As `zzbodker` of CSPICE: of the entries with the same name only the last counts,
-    # and the name of a code is that of its last entry that counts. A code whose name
-    # was given again to another code later in the list has no name.
+    # As `zzbodker`: of entries with one name only the last counts, and a code takes the
+    # name of its last counting entry; a code whose name went to a later code has none.
     last = Dict{String, Int}(nn => i for (i, nn) in enumerate(normalized))
     for (i, (name, code)) in enumerate(zip(names, codes))
         last[normalized[i]] == i || continue

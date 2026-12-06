@@ -19,10 +19,6 @@ Otherwise the result is `rotation_jet`, unchanged.
     return _ck_frame_jet(ks, from, to, et)
 end
 
-"True if `ks` holds none of the frames whose `sxform` rate is not the derivative of `rotation_jet`."
-@inline _exact_rates(ks::KernelSet) =
-    isempty(ks.ck) && isempty(ks.dyn) && isempty(ks.switch) && isempty(ks.bodyrot) && isempty(ks.pck)
-
 # Not inlined, so that the callers of `frame_jet` stay small for a snapshot without such
 # frames.
 """
@@ -375,7 +371,7 @@ does with a SPICE cell.
 throws leaves `ids` unchanged. Throws the errors of [`ckobj`](@ref).
 
 !!! warning "Difference from CSPICE"
-    The vector comes first, as in SPICE.jl; CSPICE has the cell last.
+    The vector comes first; CSPICE has the cell last.
 
 # References
 
@@ -482,8 +478,7 @@ The result is the union of the old content of `cover` with the new intervals. Se
 an argument or for the file leaves `cover` unchanged.
 
 !!! warning "Difference from CSPICE"
-    The window comes first, as in [`spkcov!`](@ref) and [`pckcov!`](@ref); CSPICE and
-    SPICE.jl have it last.
+    The window comes first, as in [`spkcov!`](@ref) and [`pckcov!`](@ref); CSPICE has it last.
 
 # References
 

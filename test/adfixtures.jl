@@ -1,7 +1,5 @@
-# Groups `ad_enzyme`, `ad_mooncake`, `ad_zygote` and `ad_tracked`: the derivatives of the AD
-# backends other than ForwardDiff equal the ForwardDiff derivatives, to the rounding of the
-# chain rule; `subpnt` and `sincpt` amplify it by about 60 and order 2 more, so those cases
-# have looser tolerances.
+# Groups `ad_*`: AD derivatives equal the ForwardDiff ones to chain-rule rounding; `subpnt`
+# and `sincpt` amplify it by about 60 (order 2 more): looser tolerances.
 
 import ForwardDiff
 import DifferentiationInterface as DI
@@ -136,7 +134,7 @@ end
 "Context, epochs, tables and the ray of `sincpt` of the AD groups."
 function ad_setup()
     rng = MersenneTwister(SEED + 61)
-    ctx = neo_context([Kernels.full_set()..., Kernels.GM_TPC])    # GM_TPC for `orbit`
+    ctx = alm_context([Kernels.full_set()..., Kernels.GM_TPC])    # GM_TPC for `orbit`
     epochs = record_safe_epochs(rng, nsample(1, 4); span = 3.0e8)
     t0, t1 = extrema(epochs)
     ad_providers!(ctx, t0 - 1.0e5, t1 + 1.0e5)

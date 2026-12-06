@@ -1,7 +1,5 @@
-# States for an observer or a target at a constant position or velocity relative to its
-# center: `spkcpo`, `spkcpt`, `spkcvo`, `spkcvt`, with `zzcvxsta`, `zzspkfzo`, `zzspkfzt`,
-# `zzspkfao`, `zzspkfat`, `zzspkfap`, `zzspkflt` and `zzcorsxf`. Generic over the epoch
-# number type; decisions and iteration counts use `primal`. No function allocates.
+# States of an observer or target at a constant position or velocity: `spkcpo`, `spkcpt`,
+# `spkcvo`, `spkcvt`, with `zzcvxsta`, `zzspkf*`, `zzcorsxf`. Decisions use `primal`.
 
 """
     _GeoFixed
@@ -97,9 +95,8 @@ end
     return center, class
 end
 
-# The geometric state, and the light time and its rate between the observer and the
-# center `center` of a frame, for `_geo_fz`: one method for a fixed observer
-# (`zzspkfzo`) and one for a fixed target (`zzspkfzt`).
+# The geometric state, light time and its rate between the observer and the center of a
+# frame, for `_geo_fz`: for a fixed observer (`zzspkfzo`) and a fixed target (`zzspkfzt`).
 @inline function _geo_fz_geometric(ks::KernelSet, targ::Int32, et, ref::Int32, f::_GeoFixed)
     ro, vo = _geo_cvx(ks, f, et, ref)
     # `spkgeo` gives a zero state for a body relative to itself, without the frame

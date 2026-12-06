@@ -1,7 +1,5 @@
-# Rotation calls: Euler angles, axis and angle, quaternions, angular velocity and state
-# transformations. A matrix has the mathematical index order (`m[i, j]` is row `i`, column
-# `j`), as in the CSPICE C interface; where the branch logic of CSPICE reads single
-# elements, a comment gives the f2c column-major index.
+# Rotation calls: Euler angles, axis and angle, quaternions, angular velocity, state
+# transformations. A matrix has the index order `m[i, j]`; comments give the f2c index.
 
 @inline _m_next(a::Integer) = Int(a) % 3 + 1
 

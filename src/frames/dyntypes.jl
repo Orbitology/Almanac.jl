@@ -1,7 +1,5 @@
-# Types of the dynamic frames (class 5), the switch frames (class 6) and the kernel-pool
-# watchers, before `types.jl` because `KernelSet` and `SpiceContext` have fields of these
-# types. Every type is immutable after construction except the watcher state, which the
-# lock of its context guards.
+# Types of dynamic frames (class 5), switch frames (class 6) and kernel-pool watchers,
+# before `types.jl` because `KernelSet` and `SpiceContext` hold them; all immutable.
 
 """
     DynVector

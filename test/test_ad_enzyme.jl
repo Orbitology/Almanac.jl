@@ -1,7 +1,5 @@
-# Group: AD with Enzyme, forward and reverse mode (see `adfixtures.jl`). Enzyme aborts on a
-# forward Jacobian of an allocating function (a pushforward of two tangents is used) and
-# cannot differentiate a `Dual` in reverse mode. The default run omits the cases that Enzyme
-# differentiates without a rule (`subpnt`, `unitim`, `table_position`).
+# Group: AD with Enzyme, forward and reverse (see `adfixtures.jl`); forward Jacobians abort.
+# The default run omits the cases that Enzyme differentiates without a rule (`subpnt`, ...).
 isdefined(@__MODULE__, :ad_check) || include("adfixtures.jl")
 
 import Enzyme

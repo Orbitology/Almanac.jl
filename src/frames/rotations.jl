@@ -1,7 +1,5 @@
-# Frame orientation: text-PCK and binary-PCK body frames (class 2), fixed-offset
-# frames (class 4), built-in inertial frames (class 1), and the chain logic that
-# joins them. Everything that depends on the epoch is generic over the epoch type, so
-# an epoch of type `Taylor{N,Float64}` gives the time derivatives to order N.
+# Frame orientation: PCK body frames (class 2), fixed-offset frames (class 4), inertial
+# frames (class 1) and the chain logic. A `Taylor{N,Float64}` epoch gives derivatives.
 
 const _SEC_PER_CENTURY = _SPD * 36525.0          # seconds per Julian century
 

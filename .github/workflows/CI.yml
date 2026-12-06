@@ -11,8 +11,6 @@ concurrency:
 jobs:
   test:
     name: Julia ${{ matrix.version }} - ${{ matrix.os }}
-    # No workflow runs in a private repository.
-    if: github.event.repository.private == false
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     permissions:
@@ -63,7 +61,6 @@ jobs:
     # Builds the library of test/trim with `juliac --trim=safe`, calls each entry point
     # from C, and compares every result with the same entry point run in Julia.
     name: juliac --trim=safe (Julia 1, ubuntu-latest)
-    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -104,7 +101,6 @@ jobs:
     # artifact (lcov.info); the manual quotes the figure of this job. It runs every
     # group, the AD groups included.
     name: Coverage (Julia 1, ubuntu-latest)
-    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -155,7 +151,6 @@ jobs:
     # bound that no longer works fails here. EnzymeCore 0.8.10 is also the oldest
     # version that the Enzyme extension of DifferentiationInterface 0.7 loads with.
     name: AD lower bounds (Julia 1.10, ubuntu-latest)
-    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -181,6 +176,8 @@ jobs:
         run: |
           sed -i -E 's/^(EnzymeCore|Mooncake) = "([0-9.]+)"$/\1 = "=\2"/' Project.toml test/Project.toml
           grep -E '^(EnzymeCore|Mooncake) = ' Project.toml test/Project.toml
+          # JLArrays 0.5 needs KernelAbstractions 0.10, which Mooncake 0.5.1 excludes
+          sed -i '/^JLArrays = /d' test/Project.toml
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
         with:

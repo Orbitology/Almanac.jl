@@ -1,6 +1,5 @@
-# Data types of the DLA and DSK layers. This file comes before `types.jl` because
-# `Loaded` and `KernelSet` hold these types. The segment table of a `KernelSet` is built
-# here too, because the empty set of the default context needs it when the package loads.
+# Types of the DLA and DSK layers, before `types.jl` because `Loaded` and `KernelSet` hold
+# them. The segment table of a `KernelSet` is built here: the default context needs it.
 
 """
     DLADescr
@@ -118,9 +117,8 @@ struct DSKSegment
     boxctr::SVector{3, Float64}
     boxrad::Float64
     hdr::DSK02Header
-    # For a type 2 segment of a loaded file, `voxtop[i]` is the sum of the 2^(i-1) largest
-    # plate counts of the voxels (`_dsk_voxtop`), or all -1 if unknown. It bounds the plate
-    # buffer of `dskx02` (`_dsk_plate_buffer`).
+    # `voxtop[i]` (type 2) is the sum of the 2^(i-1) largest voxel plate counts
+    # (`_dsk_voxtop`), or all -1; it bounds the plate buffer of `dskx02`.
     voxtop::NTuple{17, Int}
 end
 

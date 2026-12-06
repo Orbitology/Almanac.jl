@@ -1,6 +1,5 @@
-# Double precision numbers as strings in the base 16 notation of SPICELIB (`dp2hx.c`,
-# `hx2dp.c`, `int2hx.c`, `hx2int.c`): "2A^3" is (2/16 + 10/16²)·16³ = 672. The arithmetic
-# follows the f2c source step by step. Private helpers have the prefix `_hx_`.
+# Double precision numbers as base 16 strings of SPICELIB (`dp2hx.c`, `hx2dp.c`, `int2hx.c`,
+# `hx2int.c`): "2A^3" is 672. The arithmetic follows the f2c source step by step.
 
 const _HX_DIGITS = "0123456789ABCDEF"
 

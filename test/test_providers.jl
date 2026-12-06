@@ -1,7 +1,5 @@
-# Group: bodies and frames that come from functions (`add_ephemeris!`, `add_frame!`,
-# src/queries/providers.jl). Each provider describes linear motion, which an SPK of type 9
-# and degree 1 holds exactly, so providers and an SPK file of the same motion give the same
-# states to rounding.
+# Group: bodies and frames from functions (`add_ephemeris!`, `add_frame!`,
+# src/queries/providers.jl). Each provider is linear motion, held by SPK type 9 degree 1.
 
 using ForwardDiff, LinearAlgebra, StaticArrays
 import Random
@@ -34,8 +32,7 @@ import Random
 
     @testset "the same states as the SPK" begin
         # A corrected state is a difference of states relative to the barycenter at 1.6e8
-        # km: the contexts differ by 2 ulps of that in position and 4e-12 km/s in velocity;
-        # the bounds are twice that.
+        # km: contexts differ by 2 ulps of that (position), 4e-12 km/s (velocity).
         ap, av, al = 4 * eps(1.6e8), 1.0e-11, 4 * eps(1.6e8) / Almanac.CLIGHT
         ets = range(t0 + 1000, t1 - 1000; length = 7)
         fails = Failures()
@@ -107,7 +104,7 @@ import Random
 
     @testset "errors" begin
         ctx = SpiceContext()
-        kind = neo_kind
+        kind = alm_kind
         ok(et) = probe(et)
         @test kind(() -> add_ephemeris!(ok, ctx, "NO SUCH BODY", 399, "J2000", 0, 1)) === :idcodenotfound
         @test kind(() -> add_ephemeris!(ok, ctx, -1000, 399, "NO_FRAME", 0, 1)) === :unknownframe
@@ -144,8 +141,7 @@ import Random
 
     @testset "many segments of one body: the later one that covers the epoch" begin
         # A body with many segments is searched through an index of the segment bounds
-        # (`SegmentList`), against the first covering segment in priority order. The bounds
-        # come from a small set, so segments share bounds, nest and overlap.
+        # (`SegmentList`), against the first covering segment in priority order.
         rng = Random.Xoshiro(SEED)
         grid = [-Inf, -3.0, -1.0, -0.0, 0.0, 0.5, 1.0, 2.0, 2.0e9, Inf, NaN]
         seg(t0, t1) = Almanac.Segment(Int32(5), Int32(0), Int32(1), Int32(2), t0, t1, Int32(1), 0, 0, 0.0, 1.0, Int32(0), Int32(0))
@@ -244,8 +240,7 @@ import Random
             ForwardDiff.derivative(t -> pxform(ctx, "ROT", "J2000", t)[2, 1], et) rtol = 1.0e-14
 
         # Every function against nested ForwardDiff to order 3; order 0 must be the plain
-        # value bit for bit. The recurrences and nested ForwardDiff round differently: 1e-14
-        # is a margin of about 40 over the largest measured difference (2.4e-16).
+        # value bitwise. Recurrences round differently: 1e-14 is 40x the largest difference.
         u(t, x0) = x0 + 0.3 * sin(t) + 0.1 * t * t
         v(t) = 0.8 + 0.2 * cos(t)
         cases = [
@@ -279,7 +274,7 @@ import Random
 
     @testset "frame errors" begin
         ctx = SpiceContext()
-        kind = neo_kind
+        kind = alm_kind
         id3(et) = [1.0 0 0; 0 1 0; 0 0 1]
         @test kind(() -> add_frame!(id3, ctx, "IAU_EARTH", 1_400_001, 399, "J2000")) === :badframe
         @test kind(() -> add_frame!(id3, ctx, "X", 1, 399, "J2000")) === :badframe
@@ -294,10 +289,8 @@ import Random
         @test kind(() -> pxform(ctx, "BAD", "J2000", 0.0)) === :badarraysize
     end
 
-    # A provider holds no C pointers of its function, which are valid in one
-    # process only; a package that adds providers at its top level is saved in a package
-    # image, and its first query in another process works. The fixture package is
-    # precompiled in a new process.
+    # A provider holds no C pointers of its function (valid in one process only), so a
+    # package that adds providers at its top level can be saved in a package image.
     @testset "providers saved in a package image" begin
         root = mktempdir()
         name = "AlmanacProviderImage"

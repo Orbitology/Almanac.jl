@@ -1,7 +1,5 @@
-# Data types of the EK subsystem that the shared types of `types.jl` use. An EK file is a
-# DAS file with the ID word `DAS/EK`; a segment holds the rows of one table (several
-# segments can hold rows of one table). An entry is one value or an array of the column data
-# type, or null.
+# Types of the EK subsystem used by `types.jl`. An EK file is a DAS file with ID word
+# `DAS/EK`; a segment holds rows of one table; an entry is a value, an array or null.
 
 "Codes of the EK data types, as `ektype.inc`: character, double, integer, time."
 const _EK_CHR = 1

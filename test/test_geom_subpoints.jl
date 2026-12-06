@@ -172,7 +172,7 @@ sub_alloc_rec(ks) = @allocated srfrec(ks, 301, 0.1, 0.2)
         measured(@sprintf("  %-64s max=%.3e", "srfrec", worst))
         @test worst < 1.0e-15
         @test srfrec(ctx, "EARTH", 0.3, 0.2) == srfrec(ctx, 399, 0.3, 0.2)
-        @test neo_kind(() -> srfrec(ctx, "NOBODY", 0.0, 0.0)) == :idcodenotfound
+        @test alm_kind(() -> srfrec(ctx, "NOBODY", 0.0, 0.0)) == :idcodenotfound
         @test same_kind(() -> g_srfrec(3, 0.0, 0.0), () -> srfrec(ctx, 3, 0.0, 0.0); expect = :kernelvarnotfound)
     end
 
@@ -210,8 +210,8 @@ sub_alloc_rec(ks) = @allocated srfrec(ks, 301, 0.1, 0.2)
         # No ephemeris data for Mars: CSPICE gives SPKINSUFFDATA, Almanac the kind of its
         # SPK layer.
         @test c_kind(() -> g_subpnt("NEAR POINT/ELLIPSOID", "MARS", et, "IAU_MARS", "LT", "EARTH")) == :spkinsuffdata
-        @test neo_kind(() -> subpnt(ctx, "NEAR POINT/ELLIPSOID", "MARS", et, "IAU_MARS", "LT", "EARTH")) == :spkinsuffdata
-        @test neo_kind(() -> sincpt(ctx, "ELLIPSOID", "MARS", et, "IAU_MARS", "LT", "EARTH", "J2000", e3)) == :spkinsuffdata
+        @test alm_kind(() -> subpnt(ctx, "NEAR POINT/ELLIPSOID", "MARS", et, "IAU_MARS", "LT", "EARTH")) == :spkinsuffdata
+        @test alm_kind(() -> sincpt(ctx, "ELLIPSOID", "MARS", et, "IAU_MARS", "LT", "EARTH", "J2000", e3)) == :spkinsuffdata
         @test same_kind(
             () -> g_subslr("NEAR POINT/ELLIPSOID", "SUN", et, "IAU_SUN", "LT", "EARTH"),
             () -> subslr(ctx, "NEAR POINT/ELLIPSOID", "SUN", et, "IAU_SUN", "LT", "EARTH"); expect = :invalidtarget
@@ -241,7 +241,7 @@ sub_alloc_rec(ks) = @allocated srfrec(ks, 301, 0.1, 0.2)
                 () -> sincpt(ctx, m, t, et, fix, cor, o, dref, dv)
             )
         end
-        @test neo_kind(() -> sincpt(ctx, "ELLIPSOID", "MOON", et, "IAU_MOON", "LT", "EARTH", "J2000", [1.0, 0.0])) == :badarg
+        @test alm_kind(() -> sincpt(ctx, "ELLIPSOID", "MOON", et, "IAU_MOON", "LT", "EARTH", "J2000", [1.0, 0.0])) == :badarg
         # Radii that are not valid.
         radii = gdpool(ctx, "BODY301_RADII")
         for bad in ([1737.4, 1737.4], [1737.4, 1737.4, 1737.4, 1.0], [1737.4, -1.0, 1737.4], [0.0, 1737.4, 1737.4])
@@ -273,7 +273,7 @@ sub_alloc_rec(ks) = @allocated srfrec(ks, 301, 0.1, 0.2)
         # signaled when the DSK segment search begins (`zzdskbss`).
         files = collect(Kernels.FULL_SET_FILES)
         oracle_load(files)
-        nodsk = neo_context(files)
+        nodsk = alm_context(files)
         et, m, p = 1.0e8, "DSK/UNPRIORITIZED", [1737.0, 0.0, 0.0]
         ray = ("MOON", et, "IAU_MOON", "NONE", "EARTH", "J2000", [-1.0, 0.0, 0.0])
         cut = (et, "IAU_MOON", "NONE", "CENTER", "EARTH", [0.0, 0.0, 1.0], 0.5, 2, 1.0e-4, 1.0e-7, 10)
@@ -376,6 +376,6 @@ sub_alloc_rec(ks) = @allocated srfrec(ks, 301, 0.1, 0.2)
             @test st.d[k] < 1.0e-4
         end
         # DSK shapes take a plain epoch.
-        @test neo_kind(() -> subpnt(ks, "NADIR/DSK/UNPRIORITIZED", 301, ForwardDiff.Dual(1.0e8, 1.0), 10020, "LT", 399)) == :notsupported
+        @test alm_kind(() -> subpnt(ks, "NADIR/DSK/UNPRIORITIZED", 301, ForwardDiff.Dual(1.0e8, 1.0), 10020, "LT", 399)) == :notsupported
     end
 end

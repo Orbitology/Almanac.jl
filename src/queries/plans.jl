@@ -1,8 +1,5 @@
-# Chain plans of the prepared queries. `state_query` and `rotation_query` find once the SPK
-# segment lists and the frame links of a chain that does not depend on the epoch, so the
-# evaluation skips the chain search and the lookups by body and frame ID. A plan makes the
-# operations of `spk_jet` and `frame_rotation` in the same order, so the results are equal
-# to the last bit; an epoch at which a link has no data goes to the general path.
+# Chain plans of prepared queries: the operations of `spk_jet` and `frame_rotation` in their
+# order, so equal to the last bit; a link without data goes to the general path.
 
 # --- SPK chains ---------------------------------------------------------------------------
 
@@ -118,9 +115,8 @@ end
 
 @inline _plan_segment(p::_SPKPlan, idx, k::Int) = @inbounds p.links[k][idx[k]]
 
-# All segments in the frame `p.frame`: every frame change of `spk_jet` but the last is
-# from a frame to itself, and the sums are those of `_chain_first` and `_chain_add`. The
-# links of the observer are evaluated first.
+# All segments in the frame `p.frame`: every frame change of `spk_jet` but the last is from
+# a frame to itself; the sums are those of `_chain_first`, `_chain_add`.
 @inline function _plan_one_frame(p::_SPKPlan, idx, et::Float64, ::Val{N}) where {N}
     ks = p.ks
     nt = p.nt

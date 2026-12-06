@@ -1,6 +1,5 @@
-# Records of CK segments of types 1 to 6 through a DAF handle: `cknrNN`, `ckgrNN`,
-# `cknm06` and `ckmp06`. As in CSPICE, the descriptor is not checked against the file of
-# the handle.
+# Records of CK segments of types 1 to 6 through a DAF handle: `cknrNN`, `ckgrNN`, `cknm06`,
+# `ckmp06`. As in CSPICE, the descriptor is not checked against the file of the handle.
 
 "Integer components of the CK descriptor `descr`; throws `SpiceError(:ckwrongdatatype)` unless the data type is `dtype`."
 function _ck_descr_ic(who::AbstractString, descr::AbstractVector{<:Real}, dtype::Int)

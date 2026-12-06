@@ -1,6 +1,5 @@
-# Reference frame definitions: the built-in inertial frames of `chgirf.c`, the
-# built-in non-inertial frames of `zzfdat.c`, and the frames that a frame kernel
-# defines in the kernel pool (`framex.c`).
+# Reference frame definitions: built-in inertial frames (`chgirf.c`), built-in non-inertial
+# frames (`zzfdat.c`), and frames that a frame kernel defines in the pool (`framex.c`).
 
 # --- Built-in inertial frames (CHGIRF) ---
 
@@ -251,7 +250,7 @@ is there.
 end
 
 """
-    _dyn_lookup(pool, id, name, item, required) -> Union{Nothing,Tuple{String,PoolValue}}
+    _frame_item(pool, id, name, item, required) -> Union{Nothing,Tuple{String,PoolValue}}
 
 Return the name and value of the frame definition variable `FRAME_<id>_<item>`, or of
 `FRAME_<name>_<item>` if the first is absent, with the rules of `zzdynvac_`: a name
@@ -260,7 +259,7 @@ longer than 32 characters is not searched for. Throws
 `SpiceError(:kernelvarnotfound)` if `required` and no variable exists; returns `nothing`
 if not `required` and no variable exists.
 """
-function _dyn_lookup(
+function _frame_item(
         pool::AbstractDict, id::Integer, name::AbstractString,
         item::AbstractString, required::Bool
     )
@@ -289,7 +288,7 @@ end
         "the kernel variable $key of the definition of frame $name must be $want"
     )
 )
-@noinline _dyn_badsize(key, name, maxn, n) = throw(
+@noinline _frame_badsize(key, name, maxn, n) = throw(
     SpiceError(
         :badvariablesize,
         "the kernel variable $key of the definition of frame $name has $n values; at most " *
@@ -302,12 +301,12 @@ end
 
 Return the body ID of the required definition item `item` of frame `id`, which holds a
 body name or a body ID, as `zzdynbid_`. Throws `SpiceError` with the kinds of
-`_dyn_lookup`, `:badvariablesize` for more than one value and `:notranslation` for an
+`_frame_item`, `:badvariablesize` for more than one value and `:notranslation` for an
 unknown body name.
 """
 function _frame_bodyid(pool::AbstractDict, name2code, id, name, item)
-    key, v = _dyn_lookup(pool, id, name, item, true)
-    length(v) > 1 && _dyn_badsize(key, name, 1, length(v))
+    key, v = _frame_item(pool, id, name, item, true)
+    length(v) > 1 && _frame_badsize(key, name, 1, length(v))
     v isa Vector{Float64} && return _gipool_first(v, key)::Int32
     code = _body_code_lookup(name2code, v[1])       # BODS2C, which has no CHKFSTR
     code === nothing && throw(
@@ -324,13 +323,13 @@ end
 
 Return the single integer of the required definition item `item` of frame `id`, as
 `zzdynvai_` with room for one value. Throws `SpiceError` with the kinds of
-`_dyn_lookup`, `:badvariabletype` for a string and `:badvariablesize` for more than one
+`_frame_item`, `:badvariabletype` for a string and `:badvariablesize` for more than one
 value.
 """
 function _frame_intitem(pool::AbstractDict, id, name, item)
-    key, v = _dyn_lookup(pool, id, name, item, true)
+    key, v = _frame_item(pool, id, name, item, true)
     v isa Vector{Float64} || _dyn_badtype(key, name, "numeric")
-    length(v) > 1 && _dyn_badsize(key, name, 1, length(v))
+    length(v) > 1 && _frame_badsize(key, name, 1, length(v))
     return _gipool_first(v, key)::Int32
 end
 

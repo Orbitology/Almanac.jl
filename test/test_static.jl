@@ -32,9 +32,7 @@ group("static checks: Aqua and ExplicitImports") do
         @test EI.check_all_qualified_accesses_via_owners(Almanac) === nothing
         @test EI.check_no_self_qualified_accesses(Almanac) === nothing
         # Names of Base that are not public, each needed: `broadcastable`, `RefValue`,
-        # `setindex`, `Filesystem.open` (O_EXCL), `indexed_iterate`, `IOError`,
-        # `StringVector`, `literal_pow`. Julia 1.10 has no `public` declaration, so names
-        # such as `Base.tail` count as internal.
+        # `setindex`, `Filesystem.open`, `indexed_iterate`, `IOError`, `StringVector`.
         @test VERSION < v"1.11" || EI.check_all_qualified_accesses_are_public(
             Almanac; from = deps,
             ignore = (:broadcastable, :RefValue, :setindex, :open, :indexed_iterate, :IOError, :StringVector, :literal_pow)

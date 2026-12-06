@@ -1,7 +1,5 @@
 # Geometry finder, public interface: `gfdist`, `gfsep`, `gfposc`, `gfrr`, `gfpa`, `gfuds`,
-# `gfudb`, `gfevnt` and `gfstol`. The differences from CSPICE (a `Window` result, `tol`,
-# `bail` and `report` keywords) are in docs/porting/conventions.md. Every call has the forms
-# on a `KernelSet`, a `SpiceContext` and the default.
+# `gfudb`, `gfevnt`, `gfstol`. Differences from CSPICE: docs/porting/conventions.md.
 
 """
     gfstol([ctx,] value) -> Float64
@@ -765,9 +763,8 @@ function gfevnt(
                 "The vector definition $vecdef is not supported."
             )
         )
-        # CSPICE compares the definition as the caller wrote it with the upper-case name
-        # before it checks the center of the frame, so another spelling skips that check
-        # (the geometry call then makes it at the first evaluation); this is kept.
+        # CSPICE compares the definition as written with the upper-case name before it
+        # checks the frame center, so another spelling skips that check; kept.
         chkctr = rstrip(rawdef, ' ') == vecdef
         dvec = intercept ? _gf_qdpars(qdpars, "DVEC") : _GF_ZERO3
         q = _gf_surface_coordinate(

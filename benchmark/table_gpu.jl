@@ -1,8 +1,5 @@
-# Ephemeris tables on a GPU: two tables built on the CPU, moved to the GPU and evaluated by
-# broadcast and in a kernel. CUDA.jl is not a dependency; run in a temporary environment:
-#     julia --startup-file=no -e 'using Pkg; Pkg.activate(temp=true);
-#         Pkg.develop(path="."); Pkg.add(["CUDA", "Adapt", "StaticArrays", "ForwardDiff"]);
-#         include("benchmark/table_gpu.jl")'
+# Ephemeris tables on a GPU; CUDA.jl is not a dependency, so use a temporary environment:
+#     Pkg.activate(temp=true); Pkg.develop(path="."); Pkg.add(["CUDA", "Adapt"])
 
 using Almanac, CUDA, Adapt, StaticArrays, LinearAlgebra, Printf
 import ForwardDiff
@@ -41,11 +38,8 @@ function main()
         cpu = T === Float64 ? earth : Almanac.EphemerisTable{T}(earth)
         gpu = adapt(CuArray, cpu)
         @assert isbits(cudaconvert(gpu))
-        f = let gpu = gpu
-            et -> state_gpu(gpu, et)
-        end
-        out = Array(map(f, gets))                      # compile
-        best = minimum(@elapsed(CUDA.@sync map(f, gets)) for _ in 1:5)
+        out = Array(table_state(gpu, gets))            # compile
+        best = minimum(@elapsed(CUDA.@sync table_state(gpu, gets)) for _ in 1:5)
         exact = [spkezr(ctx, 399, et, "J2000", "NONE", 10)[1] for et in ets[1:997:end]]
         err = maximum(norm(Float64.(out[1 + 997 * (k - 1)][SVector(1, 2, 3)]) - exact[k][SVector(1, 2, 3)]) for k in eachindex(exact))
         push!(rows, ("GPU broadcast, table_state, " * name, best / n * 1.0e9, err))

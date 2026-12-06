@@ -1,7 +1,5 @@
 # `@apart` for the test groups: a block that is compiled on its own.
-#
-# The body of a group is one function that Julia compiles before the first test runs.
-# With `@apart` before a `@testset`, that test set compiles when the run reaches it.
+# A group body compiles before the first test; `@apart` compiles a test set when reached.
 
 """
     @apart expr

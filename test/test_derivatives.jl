@@ -1,7 +1,5 @@
 # Group 3: time derivatives of states and rotations (`spkder`, `pxder`) against
-# `spkezr`/`sxform`, central differences and nested `ForwardDiff`. Tolerance: 40 times h^2/6
-# |f'''|. Test code compiles at `@optlevel 0` (until the end of the file); compilation
-# dominates.
+# `spkezr`/`sxform`, central differences, nested `ForwardDiff` (tolerance 40 h^2/6 |f'''|).
 
 FULL || @eval Base.Experimental.@optlevel 0
 isdefined(@__MODULE__, Symbol("@apart")) || include("apart.jl")
@@ -76,7 +74,7 @@ group("3. derivatives", Kernels.FULL_SET_FILES...) do
     rng = MersenneTwister(SEED + 3)
     set = Kernels.full_set()
     oracle_load(set)
-    ctx = neo_context(set)
+    ctx = alm_context(set)
     epochs = record_safe_epochs(rng, 12)
 
     state_cases = [
@@ -107,14 +105,16 @@ group("3. derivatives", Kernels.FULL_SET_FILES...) do
             spkder(ctx, 301, et, SPICE.namfrm("IAU_EARTH"), 399, Val(2))
     end
 
-    @apart @testset "spkder: orders 0 and 1 are the spkezr state" begin
+    # In these frames the `sxform` rate is the derivative of the rotation, so the velocity
+    # of `spkezr` is order 1 to rounding.
+    @apart @testset "spkder: orders 0 and 1 against the spkezr state" begin
         worst = 0.0
         for (targ, obs, ref, _) in state_cases, et in epochs[1:EPOCHS_EXACT]
             state, _ = spkezr(ctx, targ, et, ref, "NONE", obs)
             cstate, _ = SPICE.spkezr(string(targ), et, ref, "NONE", string(obs))
             r, v = spkder(ctx, targ, et, ref, obs, Val(1))
             @test r == state[SOneTo(3)]
-            @test v == state[SVector(4, 5, 6)]
+            @test isapprox(v, state[SVector(4, 5, 6)]; rtol = 1.0e-14)
             (r0,) = spkder(ctx, targ, et, ref, obs, Val(0))
             @test isapprox(r0, r; rtol = 1.0e-14)
             worst = max(worst, der_reldiff(r, cstate[1:3]), der_reldiff(v, cstate[4:6]))
@@ -198,8 +198,7 @@ group("3. derivatives", Kernels.FULL_SET_FILES...) do
             X = sxform(ctx, from, to, et)
             @test isapprox(R, pxform(ctx, from, to, et); atol = 4eps())
             # `sxform` takes the PCK frame rate with the arithmetic of `tisbod_`, `pxder`
-            # the derivative of the evaluated matrix: the same function, rounded differently
-            # (6e-16 relative).
+            # the derivative of the evaluated matrix: same function, rounded differently.
             @test der_reldiff(dR, X[SVector(4, 5, 6), SOneTo(3)]) <= 2.0e-15
             Xc = SPICE.sxform(from, to, et)
             worst = max(worst, der_reldiff(dR, Xc[4:6, 1:3]))

@@ -11,7 +11,7 @@ const IDENT_ROT_ATOL = 1.0e-14
 
 group("4. algebraic identities", Kernels.FULL_SET_FILES...) do
     rng = MersenneTwister(SEED + 4)
-    ctx = neo_context(Kernels.full_set())
+    ctx = alm_context(Kernels.full_set())
     bodies = [0, 1, 2, 3, 4, 5, 10, 199, 299, 301, 399]
     epochs = random_epochs(rng, 25, DE440S_COVERAGE...)
     state(a, b, et, ref) = spkezr(ctx, a, et, ref, "NONE", b)[1]

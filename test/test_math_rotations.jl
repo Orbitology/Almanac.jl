@@ -188,9 +188,8 @@ group("13. math: rotations") do
     end
 
     @apart @testset "differences against CSPICE" begin
-        # Sine, cosine, arcsine and arctangent of Julia and of the C library differ by one
-        # rounding for some arguments; an Euler angle near a degenerate case has the matrix
-        # error divided by the sine of the middle angle.
+        # Julia and C library `sin`, `cos`, `asin`, `atan` differ by one rounding for some
+        # arguments; near a degenerate Euler angle the matrix error scales with 1 / sin.
         report!(
             t, "rotations"; tol = 0.0, tols = Dict(
                 :eul2m => 1.0e-15, :m2eul => 4.0e-15, :eul2xf => 4.0e-15,

@@ -235,7 +235,7 @@ function oracle_load(paths)
 end
 
 "New explicit Almanac context with `paths` loaded in order."
-function neo_context(paths)
+function alm_context(paths)
     ctx = SpiceContext()
     for p in paths
         furnsh(ctx, p)
@@ -392,7 +392,7 @@ Base.@propagate_inbounds Base.getindex(z::ZeroBased{T, N}, i::Vararg{Int, N}) wh
     z.data[(i .+ 1)...]
 
 "The kind of the `Almanac.SpiceError` that `f()` throws, `:none` without one."
-function neo_kind(f)
+function alm_kind(f)
     try
         f()
     catch e
@@ -506,9 +506,8 @@ struct StateTol
     max_vel_kms::Float64
 end
 
-# Where the vector norm is so small that `max_pos_km` is above its rounding, the bound is
-# `ULP_ALLOWANCE` units in the last place of the norm (one ulp of a Neptune or Pluto
-# coordinate is 9.5e-7 km).
+# Where the norm is so small that `max_pos_km` is above its rounding, the bound is
+# `ULP_ALLOWANCE` ulps of the norm (one ulp of a Neptune or Pluto coordinate: 9.5e-7 km).
 const ULP_ALLOWANCE = 4
 
 # Chebyshev sums use the CSPICE operations, so the states equal CSPICE to the last bit; the

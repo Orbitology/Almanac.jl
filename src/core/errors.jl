@@ -55,7 +55,7 @@ const ERROR_KINDS = (
     :invalidframe, :invalidframedef, :invalidgeometry, :invalidindex, :invalidlimbtype,
     :invalidlocus, :invalidlonextent, :invalidmetadata, :invalidmethod, :invalidname, :invalidnode,
     :invalidnumint, :invalidnumints, :invalidnumrec, :invalidocctype, :invalidoperation,
-    :invalidoption, :invalidplane, :invalidradii, :invalidradius, :invalidrefframe,
+    :invalidoption, :invalidplane, :invalidquery, :invalidradii, :invalidradius, :invalidrefframe,
     :invalidrollstep, :invalidsclkrate, :invalidsclkstring, :invalidsclktime,
     :invalidsearchstep, :invalidselection, :invalidshadow, :invalidshape,
     :invalidshapecombo, :invalidsize, :invalidstarttime, :invalidstate, :invalidstep,
@@ -260,9 +260,8 @@ end
 # `SpiceError`; any other error (an interrupt, a fault of the code) passes through.
 _io_failure(e) = e isa SystemError || e isa Base.IOError
 
-# The text of a caught error `e` for a `SpiceError`: `showerror` for an I/O error and an
-# `ArgumentError`, else the name of its type. The type of `e` is unknown where it is
-# caught, so `showerror(io, e)` would be a dynamic call.
+# Text of a caught error for a `SpiceError`: `showerror` for I/O and `ArgumentError`, else
+# the type name; `showerror(io, e)` on an unknown type is a dynamic call.
 function _error_text(@nospecialize(e))
     e isa SystemError && return string("SystemError: ", e.prefix, ": ", Libc.strerror(e.errnum))
     e isa Base.IOError && return sprint(showerror, e)

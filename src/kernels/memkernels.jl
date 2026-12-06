@@ -1,7 +1,5 @@
-# Kernels built in memory: `furnsh` of a DAF handle of `dafops`, `spkops`, `ckops` or
-# `pckops`, and `load_samples!` and `load_function!`. A load copies the bytes of the handle
-# into a new vector of words and parses it as `open_daf` parses a file, so the loaded
-# kernel is an ordinary `DAF` and later writes to the handle never change it.
+# Kernels built in memory: `furnsh` of a `dafops`, `spkops`, `ckops` or `pckops` handle,
+# `load_samples!`, `load_function!`. A load copies the bytes, parsed as in `open_daf`.
 
 """
     _daf_of_handle(h, name, who) -> DAF

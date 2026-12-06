@@ -1,7 +1,5 @@
-# Group: SPK data types other than 2 against CSPICE, from files written with the CSPICE
-# segment writers through `ccall` (some SPICE.jl wrappers take the state count from the
-# wrong dimension). Tolerances: `TYPE_RTOL` for states, `AD_VEL_RTOL` between the Taylor and
-# dual paths, `FD_VEL_RTOL` against a finite difference.
+# Group: SPK data types other than 2 against CSPICE, from files written by CSPICE (`ccall`).
+# Tolerances: `TYPE_RTOL` states, `AD_VEL_RTOL` Taylor vs dual, `FD_VEL_RTOL` differences.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).
@@ -117,7 +115,7 @@ group("9. SPK data types against CSPICE") do
     zpath = write_zero_kernel(joinpath(mktempdir(), "almanac_zero.bsp"))
     cpath = write_chain_kernel(joinpath(mktempdir(), "almanac_chain.bsp"), MersenneTwister(SEED + 91))
     oracle_load([path, zpath, cpath])
-    ctx = neo_context([path, zpath, cpath])
+    ctx = alm_context([path, zpath, cpath])
     ks = KernelSet(ctx)
     println("  ", length(cases), " segments in ", path)
     @test sort(unique(c.dtype for c in cases)) == [1, 3, 5, 8, 9, 12, 13, 14, 15, 17, 18, 19, 20, 21]
@@ -150,9 +148,8 @@ group("9. SPK data types against CSPICE") do
         @test spkpos(ctx, c.body, et, "J2000", "NONE", EARTH)[1] == byid[1][SOneTo(3)]
     end
 
-    # CSPICE (SPKGEO) subtracts the two states in their common segment frame and rotates
-    # the difference; rotating each state to J2000 first changes the last bit, which is
-    # 3e-8 km at the distance of Mars from the solar system barycenter.
+    # CSPICE (SPKGEO) subtracts the two states in their common segment frame and rotates the
+    # difference; rotating each state to J2000 first changes the last bit (3e-8 km at Mars).
     @apart @testset "a chain in a frame other than J2000: the CSPICE state to the bit" begin
         a, b = (only(c for c in cases if c.label == "type $t, degree 3, ECLIPJ2000") for t in (9, 13))
         lo, hi = max(a.t0, b.t0), min(a.t1, b.t1)
@@ -202,8 +199,7 @@ group("9. SPK data types against CSPICE") do
     end
 
     # `spke15` splits the mean anomaly with the rounded `d_mod` of f2c; the exact `rem` is
-    # off by ulps of the mean anomaly, 3.4e-12 relative after 3e5 revolutions. With `d_mod`
-    # the difference is the last bit of `cos` and `sin`.
+    # off by ulps (3.4e-12 relative at 3e5 revolutions); only `cos`, `sin` then differ.
     @apart @testset "type 15 far from the periapsis epoch: the mean anomaly as d_mod" begin
         path15 = joinpath(mktempdir(), "type15_far.bsp")
         tp = [sind(30.0) * sind(50.0), -cosd(30.0) * sind(50.0), cosd(50.0)]
@@ -219,7 +215,7 @@ group("9. SPK data types against CSPICE") do
             )
         end
         SPICE.spkcls(h)
-        ctx15 = neo_context([path15])
+        ctx15 = alm_context([path15])
         SPICE.furnsh(path15)
         try
             worst = 0.0
@@ -470,9 +466,8 @@ group("9. SPK data types against CSPICE") do
         @test throws_kind(() -> Almanac.spk_eval(rec20, seg20, 100.0, Val(1)), :invalidcount)
     end
 
-    # The layouts of types 14 and 19 are checked at load, but a bad segment fails at its
-    # evaluation, as in CSPICE: the file loads, and a type 19 segment with one bad
-    # mini-segment evaluates in the others.
+    # The layouts of types 14 and 19 are checked at load, but a bad segment fails when
+    # evaluated, as in CSPICE: a type 19 segment with a bad mini-segment works elsewhere.
     @apart @testset "bad meta data load and fail at evaluation" begin
         c14 = cases[findfirst(x -> x.label == "type 14, degree 9", cases)]
         c19 = cases[findfirst(x -> x.label == "type 19, 130 intervals", cases)]
@@ -484,16 +479,14 @@ group("9. SPK data types against CSPICE") do
         bad[last - 2] = 5.0                                    # its subtype
         badpath = joinpath(mktempdir(), "bad_meta.bsp")
         write(badpath, bad)
-        cbad = neo_context([badpath])
+        cbad = alm_context([badpath])
         @test throws_kind(() -> spkgeo(cbad, c14.body, (c14.t0 + c14.t1) / 2, 1, EARTH), :baddaf)
         @test spkgeo(cbad, c19.body, c19.t0, 1, EARTH) == spkgeo(ctx, c19.body, c19.t0, 1, EARTH)
         @test throws_kind(() -> spkgeo(cbad, c19.body, c19.t1, 1, EARTH), :notsupported)
     end
 
-    # Regression: the evaluators give the kinds of CSPICE for the values that it refuses,
-    # and type 19 rounds its selection flag as `spkr19` does. Each case writes a copy of the
-    # file with `change(words, seg)` applied (word `a` is DAF address `a`) and queries both
-    # engines mid-segment.
+    # Regression: the evaluators give the CSPICE kinds for refused values; type 19 rounds
+    # its selection flag as `spkr19`. Each case edits a file copy with `change(words, seg)`.
     @apart @testset "segment values refused with the kinds of CSPICE" begin
         dir = mktempdir()
         function bad_file(label, tag, change)
@@ -507,7 +500,7 @@ group("9. SPK data types against CSPICE") do
         function both_kinds(label, tag, change)
             c, file = bad_file(label, tag, change)
             et = (c.t0 + c.t1) / 2
-            kn = neo_kind(() -> spkgeo(neo_context([file]), c.body, et, "J2000", EARTH))
+            kn = alm_kind(() -> spkgeo(alm_context([file]), c.body, et, "J2000", EARTH))
             SPICE.furnsh(file)
             kc = try
                 ccall(
@@ -562,8 +555,8 @@ group("9. SPK data types against CSPICE") do
         flag(x) = (d, s) -> d[e(s) - 1] = x
         _, f1 = bad_file(c.label, "t19_flag1", flag(1.0))
         _, f12 = bad_file(c.label, "t19_flag12", flag(1.2))
-        s1 = spkgeo(neo_context([f1]), c.body, bound, "J2000", EARTH)[1]
-        s12 = spkgeo(neo_context([f12]), c.body, bound, "J2000", EARTH)[1]
+        s1 = spkgeo(alm_context([f1]), c.body, bound, "J2000", EARTH)[1]
+        s12 = spkgeo(alm_context([f12]), c.body, bound, "J2000", EARTH)[1]
         @test s12 == s1
         SPICE.furnsh(f12)
         try
@@ -575,9 +568,8 @@ group("9. SPK data types against CSPICE") do
         end
     end
 
-    # Regression: counts of a segment round as `i_dnnt` of f2c, the floor of `x + 0.5`:
-    # 0.49999999999999994 + 0.5 rounds to 1.0, so `spkr08_` reads degree 1 (a window of two
-    # states), not 0.
+    # Regression: segment counts round as f2c `i_dnnt`, the floor of `x + 0.5`:
+    # 0.49999999999999994 + 0.5 rounds to 1.0, so `spkr08_` reads degree 1, not 0.
     @apart @testset "segment counts as i_dnnt" begin
         c8 = cases[findfirst(x -> x.label == "type 8, degree 7", cases)]
         seg8 = ks.spk[Int32(c8.body)][1]

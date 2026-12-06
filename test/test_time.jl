@@ -1,7 +1,5 @@
-# Group: the time subsystem against CSPICE (strings, pictures, uniform scales, time vectors,
-# calendars, `timdef`). Both engines must give the same outcome (a value or a rejection) for
-# every input, and equal values. CSPICE keeps the `timdef` defaults in process-wide state,
-# so the parts that change them restore `GREGORIAN` and `UTC`.
+# Group: time against CSPICE (strings, pictures, scales, time vectors, calendars, `timdef`).
+# CSPICE keeps `timdef` defaults in global state: parts that change them restore them.
 
 # Compile time: in the default run the test code is compiled without optimization
 # (`@optlevel 0` until the end of the file).
@@ -43,7 +41,7 @@ function oracle_outcome(f)
 end
 
 "Value of `f()` from Almanac, or `nothing` if it throws a `SpiceError`."
-function neo_outcome(f)
+function alm_outcome(f)
     try
         return f()
     catch e
@@ -53,21 +51,21 @@ function neo_outcome(f)
 end
 
 """
-    compare_outcomes(what, inputs, oracle, neo; atol=0.0) -> NamedTuple
+    compare_outcomes(what, inputs, oracle, alm; atol=0.0) -> NamedTuple
 
-Run `oracle(x)` and `neo(x)` for every `x` of `inputs` and count the outcomes: `both`
+Run `oracle(x)` and `alm(x)` for every `x` of `inputs` and count the outcomes: `both`
 (two values), `rejected` (two rejections), `mixed` (one value and one rejection),
 `unequal` (two values that are not equal: `!==` for numbers within `atol`, `!=` for
 strings) and the largest absolute difference of two numeric values. The first
 disagreements are printed.
 """
-function compare_outcomes(what::AbstractString, inputs, oracle, neo; atol::Float64 = 0.0)
+function compare_outcomes(what::AbstractString, inputs, oracle, alm; atol::Float64 = 0.0)
     both = rejected = mixed = unequal = 0
     worst = 0.0
     shown = 0
     for x in inputs
         ref = oracle_outcome(() -> oracle(x))
-        got = neo_outcome(() -> neo(x))
+        got = alm_outcome(() -> alm(x))
         if ref === nothing && got === nothing
             rejected += 1
         elseif ref === nothing || got === nothing
@@ -610,7 +608,7 @@ end
 group("9. time subsystem against CSPICE", Kernels.LSK) do
     rng = MersenneTwister(SEED + 9)
     oracle_load([Kernels.LSK])
-    ctx = neo_context([Kernels.LSK])
+    ctx = alm_context([Kernels.LSK])
     ks = KernelSet(ctx)
     reset_timdef(ctx)
 
@@ -665,7 +663,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         # reject.
         cases = filter(!in(Set(stale)), unique(reduce(vcat, [corpus[name] for name in order])))
         for (f, cf) in ((str2et, :str2et_c), (utc2et, :utc2et_c))
-            got(s) = neo_kind(() -> f(ctx, s))
+            got(s) = alm_kind(() -> f(ctx, s))
             bad = [
                 (s, k, got(s)) for s in cases for k in (cspice_time_kind(cf, s),)
                     if k !== :none && got(s) !== :none && k !== got(s)
@@ -685,13 +683,12 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         r = compare_outcomes("str2et, malformed strings", TS_MALFORMED, SPICE.str2et, s -> str2et(ctx, s))
         @test r.mixed == 0 && r.unequal == 0
         @test r.rejected >= length(TS_MALFORMED) - 6
-        bad = [(s, neo_kind(() -> str2et(ctx, s)), cspice_time_kind(:str2et_c, s)) for s in TS_MALFORMED]
+        bad = [(s, alm_kind(() -> str2et(ctx, s)), cspice_time_kind(:str2et_c, s)) for s in TS_MALFORMED]
         filter!(x -> x[2] !== :none && x[2] !== x[3], bad)
         isempty(bad) || @info "malformed strings: kinds that differ from CSPICE" bad
         @test isempty(bad)
-        # The day arithmetic of CSPICE `ttrans` wraps in 32-bit integers, so a
-        # Julian date with a day number outside them gives a wrong ET; Almanac throws and
-        # agrees below the limit.
+        # The day arithmetic of CSPICE `ttrans` wraps in 32-bit integers, so a Julian date
+        # with a day number outside them gives a wrong ET; Almanac throws.
         ORACLE_CAST_X86 &&
             @test abs(SPICE.str2et("238409829538 JD") - (238409829538 - 2451545) * 86400.0) > 1.0e16
         for s in ("238409829538 Jd", "238409829538.5 JD")
@@ -726,8 +723,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
 
     @apart @testset "utc2et, tparse, tpictr, tparch" begin
         all_strings = reduce(vcat, [corpus[name] for name in order])
-        # A year or a day of 1e11 gives a day number outside 32 bits, which
-        # CSPICE wraps; Almanac throws.
+        # A year or day of 1e11 gives a day number past 32 bits, which CSPICE wraps: throws.
         # Regression: an hour of 6e10 wrapped in the normalization of the seconds.
         wraps = ("99999999999 Jan 1", "2000 Jan 99999999999", "2000-01-01T60000000000:00:00")
         for s in wraps
@@ -751,7 +747,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         end
 
         # `tparch`: the range check of one context, against CSPICE with the check on.
-        cctx = neo_context([Kernels.LSK])
+        cctx = alm_context([Kernels.LSK])
         tparch(cctx, " y e s ")                 # letter case and blanks are ignored
         c_tparch(t) = ccall((:tparch_c, SPICE.libcspice), Cvoid, (Cstring,), t)
         ranges = [
@@ -791,10 +787,9 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         tparch(cctx, "YEſ")
         @test tparse(cctx, "1996-02-30") == tparse("1996-03-01")
 
-        # A defect of CSPICE N0067: `str2et` of a second 60 in a time zone
-        # turns on the range check of `tparch` for the rest of the process (see
-        # `oracle_unchecked`). In Almanac a conversion does not change the setting.
-        lctx = neo_context([Kernels.LSK])
+        # CSPICE N0067 defect: `str2et` of a second 60 in a time zone turns on the `tparch`
+        # range check for the rest of the process (`oracle_unchecked`). Almanac does not.
+        lctx = alm_context([Kernels.LSK])
         leap = "1990-12-31 15:59:60 PST"            # the leap second at the end of 1990
         @test utc2et(lctx, "1996-02-30") == utc2et(lctx, "1996-03-01")
         @test str2et(lctx, leap) == SPICE.str2et(leap)
@@ -869,8 +864,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             @test r.mixed == 0 && r.unequal == 0 && r.both == 18
         end
         # Beyond the 32-bit day numbers `timout` writes the date of the wrapped day number,
-        # as CSPICE on x86, in every time system. CSPICE takes the day number from a C cast
-        # of a double, whose result depends on the processor.
+        # as CSPICE on x86, in every time system (a C cast of a double).
         @test timout(ctx, 1.9e14, "Wkd Mon DD YYYY HR:MN:SC.# ::TDB") == "Thu Jun 22 **** 13:46:41.0"
         cases = [
             (et, p) for et in (1.0e17, -1.0e17, 1.9e14, -1.9e14)
@@ -964,9 +958,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
     end
 
     @apart @testset "et2utc and etcal: at most 45 bytes, at any epoch" begin
-        # The longest results: 42 bytes in format C or D (a year of 7 digits, B.C. and 13
-        # decimals) and 45 bytes from `etcal` at the limit of its 32-bit day numbers, well
-        # inside the 63 bytes of a `String63`. An epoch that cannot be written throws.
+        # The longest results: 42 bytes in format C or D (7-digit year, B.C., 13 decimals)
+        # and 45 bytes from `etcal` at the 32-bit day limit; both fit `String63`.
         ets = [s * 10.0^e for e in -20:0.25:308 for s in (-1.0, 1.0)]
         append!(ets, [0.0, -0.0, NaN, Inf, -Inf, floatmax(), -floatmax(), nextfloat(0.0)])
         function nbytes(f, et)
@@ -1080,9 +1073,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
 
     @apart @testset "deltet agrees with unitim and ttrans" begin
         worst = 0.0; wref = 0.0; whole = true
-        # ET - UTC from the time vectors against `deltet`, away from the leap seconds.
-        # `deltet` evaluates the periodic term at a UTC epoch with the UTC value, so the two
-        # differ by the change of that term in about one minute (below 1e-7 s).
+        # ET - UTC from the time vectors against `deltet`, away from leap seconds: `deltet`
+        # evaluates the periodic term at a UTC epoch with the UTC value (below 1e-7 s).
         for et in modern[1:400]
             utc = Almanac.ttrans(ctx, "TDB", "FORMAL", (et,))[1]
             worst = max(worst, abs((et - utc) - deltet(ctx, et, "ET")), abs((et - utc) - deltet(ctx, utc, "UTC")))
@@ -1120,7 +1112,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         for from in names, to in names, _ in 1:nsample(3, 25)
             tv = ts_timevector(rng, from)
             ref = oracle_ttrans(from, to, tv)
-            got = neo_outcome(() -> Almanac.ttrans(ctx, from, to, tv))
+            got = alm_outcome(() -> Almanac.ttrans(ctx, from, to, tv))
             if ref === nothing || got === nothing
                 nmixed += (ref === nothing) != (got === nothing)
                 continue
@@ -1274,9 +1266,8 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             # a long s (U+017F) is not an S; `ucase_` changes ASCII letters only.
             @test throws_kind(() -> timdef(ctx, "GET", "ſYSTEM"), cspice_timdef("GET", "ſYSTEM", ""))
             @test throws_kind(() -> timdef(ctx, "ſET", "SYSTEM", "TDB"), cspice_timdef("ſET", "SYSTEM", "TDB"))
-            # TIMDEF reads the item and the value into variables of 16
-            # characters after `ljust_`, and the zone into 14 after the prefix `::`, so a
-            # character after that is ignored and a GET returns the value without blanks.
+            # TIMDEF reads the item and value into 16-character variables after `ljust_`,
+            # the zone into 14 after `::`: later characters are ignored.
             pad(s, n, tail) = rpad(s, n) * tail
             for (item, value) in (
                     (pad(" SYSTEM", 17, "X"), pad("tdb", 16, "XY")), ("ZONE", pad(" UTC+5", 15, "X")),
@@ -1291,7 +1282,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             end
             reset_timdef(ctx)
             # The defaults belong to one context: another context keeps its own.
-            other = neo_context([Kernels.LSK])
+            other = alm_context([Kernels.LSK])
             timdef(ctx, "SET", "SYSTEM", "TDB")
             @test timdef(other, "GET", "SYSTEM") == "UTC"
             @test str2et(ctx, "2000 Jan 1 12:00:00") == 0.0
@@ -1300,7 +1291,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
             @test str2et(ks, "2000 Jan 1 12:00:00") == str2et(other, "2000 Jan 1 12:00:00")
             @test str2et(ks, "2000 Jan 1 12:00:00", Almanac.TimeDefaults("GREGORIAN", "TDB", "")) == 0.0
             # `tsetyr`: the interval of the years of two digits, for one context only.
-            yctx = neo_context([Kernels.LSK])
+            yctx = alm_context([Kernels.LSK])
             try
                 fails = Failures()
                 for bound in (1969, 1980, 2000, 1950, 2101, 1)
@@ -1384,7 +1375,7 @@ group("9. time subsystem against CSPICE", Kernels.LSK) do
         if Threads.nthreads() < 2
             skip_notice("9. timdef and threads", "Threads.nthreads() == 1")
         else
-            c2 = neo_context([Kernels.LSK])
+            c2 = alm_context([Kernels.LSK])
             s = "2000 Jan 1 12:00:00"
             a = str2et(c2, s)                       # UTC default
             timdef(c2, "SET", "ZONE", "UTC+5:30")

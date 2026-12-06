@@ -1,6 +1,6 @@
 # Time derivatives
 
-Almanac.jl gives time derivatives of any order, either from a direct call or by automatic differentiation (AD) of the ordinary calls; the two agree to rounding, and the cases where a derivative is not that of the result of the call are in [Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform").
+Almanac.jl gives time derivatives of any order, either from a direct call or by automatic differentiation (AD) of the ordinary calls; the derivatives of the two agree to rounding. [Differences from `spkezr` and `sxform`](@ref "Differences from spkezr and sxform") gives the cases where the velocity of `spkezr` or the rate of `sxform` is not the derivative of the position or of the rotation.
 
 ## Differentiate with `spkder` and `pxder`
 
@@ -90,7 +90,9 @@ The docstring of [`spkder`](@ref) gives the function that is differentiated for 
 | `LT` corrections | rate of the light time as if the light time had converged | 8e-9 in inertial frames, 7e-8 in body-fixed frames |
 | `+S` | acceleration of the observer from velocities 1 s apart | below 1e-13 |
 
-For CK frames, some dynamic frames and switch frames, which the docstring of [`pxder`](@ref) lists, the lower-left 3×3 block of the 6×6 matrix of `sxform`, the rate of the rotation, follows the rates of CSPICE and is not the derivative of the rotation. In these frames, automatic differentiation of `sxform` returns that block as its value and order 2 of `pxder` as its derivative. A geometric state in such a frame takes the same rate: order 1 of `spkder` is the velocity of `spkezr` for every order of the call, and orders 2 and above are exact; automatic differentiation of `spkpos` returns the exact derivative of the position, and that of `spkezr` returns the velocity of `spkezr` as its value. A *dynamic frame* is a frame that a frame kernel defines from the geometry of bodies, such as a frame aligned with the direction to the Sun; a *switch frame* is aligned, at each epoch, with the first frame of a list that has data at that epoch.
+A *dynamic frame* is a frame that a frame kernel defines from the geometry of bodies, such as a frame aligned with the direction to the Sun; a *switch frame* is aligned, at each epoch, with the first frame of a list that has data at that epoch. In CK frames, binary PCK type 3 frames, some dynamic frames and the switch frames over these, which the table of [`pxder`](@ref) lists, the lower-left 3×3 block of the 6×6 matrix of `sxform`, the rate of the rotation, follows the rates of CSPICE and is not the derivative of the rotation. Automatic differentiation of `sxform` returns that block as its value and order 2 of `pxder` as its derivative.
+
+A state in these frames takes the same rate, so the velocity of `spkezr` is not the derivative of its position. Order 1 of `spkder` and automatic differentiation of `spkpos` give the exact derivative; automatic differentiation of `spkezr` returns the velocity of `spkezr` as its value and the exact acceleration as its derivative.
 
 ### Smoothness at record boundaries
 

@@ -37,7 +37,7 @@ mxv(r, state[1:3])
 
 - **No hidden state.** Loaded kernels, the kernel pool and settings such as
   [`timdef`](@ref) belong to a [`SpiceContext`](@ref), which a call takes as an
-  optional first argument (or a [`KernelSet`](@ref), a snapshot of the kernels of one).
+  optional argument (or a [`KernelSet`](@ref), a snapshot of the kernels of one).
   A call without one uses [`default_context`](@ref), the only default context; other
   contexts are independent of it and of each other. Calls take no lock, so any number of
   threads can make calls while another loads kernels.

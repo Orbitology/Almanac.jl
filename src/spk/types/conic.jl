@@ -46,9 +46,8 @@ between. The branch follows `primal(x)`. Throws `SpiceError(kind)` if
     return 1.0 - x * c2, 1.0 - x * c3, c2, c3
 end
 
-# The Kepler function of `prop2b`, in its two parenthesisations: `prop2b.c` groups
-# `x * (bq * c3)` at the first guess and in the loop for dt < 0, and computes
-# `x * bq * c3` from the left in the loop for dt > 0 and in the bisection.
+# The Kepler function of `prop2b` in its two parenthesisations: `x * (bq * c3)` at the first
+# guess and in the loop for dt < 0, `x * bq * c3` in the loop for dt > 0 and the bisection.
 @inline _kfun_grouped(x, br0, b2rv, bq, c1, c2, c3) = x * (br0 * c1 + x * (b2rv * c2 + x * (bq * c3)))
 @inline _kfun_chained(x, br0, b2rv, bq, c1, c2, c3) = x * (br0 * c1 + x * (b2rv * c2 + x * bq * c3))
 
@@ -99,9 +98,8 @@ function _prop2b(
     t = primal(dt)
     x = _prop2b_root(t, f, br0, b2rv, bq, bound, kind)
 
-    # Derivative parts of x: Newton steps on kfun(x) - dt with its plain value removed. A
-    # `Float64` takes one step too, whose value is `x` (`_ad_pin`) and whose derivative is
-    # that of the root for the reverse-mode AD packages.
+    # Derivative parts of x: Newton steps on kfun(x) - dt without its plain value; a
+    # `Float64` takes one too (value `x` by `_ad_pin`) for reverse-mode derivatives.
     xt = convert(T, x)
     for _ in 1:max(1, _ad_order(T))   # invariant: one more derivative order of xt is exact
         d0, d1, d2, d3 = _stumpff(f * xt * xt, kind)
@@ -175,9 +173,8 @@ function _prop2b_root(
             kfun = _kfun_chained(x, br0, b2rv, bq, c1, c2, c3)
         end
     end
-    # Bisection. The count starts again at 64 when both ends are away from zero.
-    # `prop2b` computes the Stumpff functions of each new `x` at the end of the loop
-    # body, and those of the last `x` are not used; here they are computed at the start.
+    # Bisection; the count restarts at 64 when both ends are away from zero. `prop2b`
+    # computes the Stumpff functions of each new `x` at the loop end, here at the start.
     x = _f2c_min(upper, _f2c_max(lower, (lower + upper) / 2.0))
     lcount = 0
     mostc = 1000

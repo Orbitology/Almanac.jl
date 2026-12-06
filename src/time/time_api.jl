@@ -1,6 +1,5 @@
-# Time interface on a context. `time.jl`, `timeparse.jl` and `timeout.jl` define the
-# forms on a `KernelSet`; the forms here read the snapshot of the kernels and the
-# snapshot of the time defaults of the context, each with one atomic read.
+# Time interface on a context: the forms of `time.jl`, `timeparse.jl` and `timeout.jl` on a
+# `KernelSet` read one snapshot; these read the context's kernels and time defaults.
 
 """
     timedefaults(ctx::SpiceContext) -> TimeDefaults

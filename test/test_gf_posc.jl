@@ -1,6 +1,5 @@
-# Group: `gfposc` against CSPICE, with the branch cut of longitude and right ascension. End
-# points agree within 2e-6 s, or more where the coordinate is almost stationary and has the
-# same value at both epochs.
+# Group: `gfposc` against CSPICE, with the branch cut of longitude and right ascension; end
+# points agree within 2e-6 s, or more where the coordinate is almost stationary.
 
 isdefined(@__MODULE__, :GFO) || include("gforacle.jl")
 
@@ -36,7 +35,7 @@ end
 
 @gf_light group("gf coordinates: gfposc, longitude and right ascension", Kernels.FULL_SET_FILES...) do
     oracle_load(Kernels.full_set())
-    ctx = neo_context(Kernels.full_set())
+    ctx = alm_context(Kernels.full_set())
     ks = KernelSet(ctx)
     rng = MersenneTwister(SEED + 6300)
     day = 86400.0
@@ -81,7 +80,7 @@ end
             if !hasradii && sys in ("GEODETIC", "PLANETOGRAPHIC")
                 # the center of the frame is not a body with radii
                 rel == "<" || continue
-                @test neo_kind(
+                @test alm_kind(
                     () -> gfposc(
                         ctx, targ, frame, abcorr, obs, sys, crd, rel, 0.0, 0.0,
                         step, cn
@@ -218,10 +217,8 @@ end
     end
 
     @testset "ABSMIN and ABSMAX of longitude with adjust and no extremum" begin
-        # A defect of CSPICE N0067 (`zzgflong`): when no region holds an
-        # extremum, CSPICE reads the first interval of the empty window to apply the adjust
-        # value, so it is not called. At this epoch the Moon seen from the Earth is on the
-        # negative x axis of J2000, in none of the regions where extrema are searched.
+        # CSPICE N0067 defect (`zzgflong`): when no region holds an extremum, CSPICE reads
+        # the first interval of the empty window, so it is not called. The Moon is on -x.
         t = 1.0125953371533352e8
         p = spkpos(ctx, "MOON", t, "J2000", "NONE", "EARTH")[1]
         @test p[1] < 0 && abs(p[2] / p[1]) < 1.0e-12
@@ -232,10 +229,8 @@ end
     end
 
     @testset "longitude and right ascension of reclat_, as zzgfcoq" begin
-        # `zzgfcoq` and `zzgflong` take the azimuth from the Fortran `reclat_`
-        # and `recrad_` (arc tangent of the raw components), not from `reclat_c` and
-        # `recrad_c`. Random vectors match `reclat_` bit for bit and the library within 4
-        # ulps; denormal x and y match the library bit for bit.
+        # `zzgfcoq` and `zzgflong` take the azimuth from Fortran `reclat_`, `recrad_`, not
+        # the `_c` ones. Random vectors match `reclat_` bitwise, the library within 4 ulps.
         r2 = MersenneTwister(SEED + 6301)
         qlon = Almanac._gf_position_coordinate(
             ks, "MOON", "J2000", "LT+S", "EARTH", "LATITUDINAL", "LONGITUDE"
@@ -271,9 +266,8 @@ end
     end
 
     @testset "planetographic coordinates without a lookup in the kernel pool" begin
-        # The coordinates of a planetographic longitude equal those of `recpgr`
-        # bit for bit, and the conversion does not allocate. `recpgr` reads the sense of the
-        # longitude from the pool at each evaluation.
+        # Planetographic longitude coordinates equal those of `recpgr` bitwise, without
+        # allocation; `recpgr` reads the longitude sense from the pool at each evaluation.
         r3 = MersenneTwister(SEED + 6302)
         for (targ, frame) in (("SUN", "IAU_MARS"), ("MOON", "IAU_EARTH"))
             q = Almanac._gf_position_coordinate(
@@ -292,7 +286,7 @@ end
     @testset "errors, with the kinds of CSPICE" begin
         cn = Window([0.0, 30 * day])
         c = collect(cn)
-        neo(a...) = neo_kind(() -> gfposc(ctx, a..., cn))
+        alm(a...) = alm_kind(() -> gfposc(ctx, a..., cn))
         ora(a...) = GFO.kind(() -> GFO.gfposc(a..., c))
         for (kind, a) in (
                 (:notsupported, ("MOON", "J2000", "NONE", "EARTH", "POLAR", "RADIUS", "=", 1.0, 0.0, day)),
@@ -314,19 +308,19 @@ end
                 (:invalidvalue, ("MOON", "J2000", "NONE", "EARTH", "RECTANGULAR", "X", "<", 1.0, 1.0, day)),
                 (:invalidvalue, ("MOON", "J2000", "NONE", "EARTH", "RA/DEC", "RIGHT ASCENSION", "<", 1.0, 1.0, day)),
             )
-            @test neo(a...) === kind
+            @test alm(a...) === kind
             @test ora(a...) === kind
         end
         # A NaN reference value is `:invalidvalue` for longitude and right
         # ascension too (CSPICE takes the NaN).
         for (sys, crd) in (("LATITUDINAL", "LONGITUDE"), ("RA/DEC", "RIGHT ASCENSION"), ("RECTANGULAR", "X")),
                 rel in ("<", "="), w in (cn, Window())
-            @test neo_kind(
+            @test alm_kind(
                 () -> gfposc(ctx, "MOON", "J2000", "NONE", "EARTH", sys, crd, rel, NaN, 0.0, day, w)
             ) === :invalidvalue
         end
         # Regression: an infinite reference value of a longitude gave a DomainError of cos.
-        @test neo_kind(
+        @test alm_kind(
             () -> gfposc(ctx, "MOON", "J2000", "NONE", "EARTH", "LATITUDINAL", "LONGITUDE", "LOCMAX", -Inf, 0.0, day, cn)
         ) === :invalidvalue
         # names are read without regard to case and blanks
@@ -366,10 +360,10 @@ end
             ),
         )
         for (name, a) in cases2
-            neo = () -> gfposc(ctx, a..., cn)
+            alm = () -> gfposc(ctx, a..., cn)
             ora = () -> GFO.gfposc(a..., c)
-            @test gf_compare("timing", neo(), ora())
-            tn, to = gf_time(neo), gf_time(ora)
+            @test gf_compare("timing", alm(), ora())
+            tn, to = gf_time(alm), gf_time(ora)
             measured(
                 @sprintf(
                     "  %-58s Almanac %8.2f ms  CSPICE %8.2f ms  ratio %.2f", name,

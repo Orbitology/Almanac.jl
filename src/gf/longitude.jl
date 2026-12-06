@@ -1,7 +1,5 @@
-# Geometry finder, coordinate searches: the solver for a coordinate of a vector (`zzgfcslv`)
-# and the azimuthal coordinates (`zzgflong`), whose values jump at a branch cut. Proxy
-# functions avoid the jump: an equality is solved for the sine or cosine, an inequality or
-# extremum region by region of the unit circle.
+# Geometry finder, coordinate searches: `zzgfcslv` and the azimuthal coordinates
+# (`zzgflong`), whose values jump at a branch cut; proxy functions avoid the jump.
 
 "A coordinate with the vector of `q`, in the system `sys`, at the place `idx`; for the systems without radii."
 _gf_proxy(q::GFCoordinate, sys::Int, idx::Int) =
@@ -184,9 +182,8 @@ function _gf_long(
     end
 
     if uop == _GF_LOCMAX || uop == _GF_LOCMIN
-        # The two halves of the circle, each made a little larger so that no root is
-        # lost. In double precision `cos(1e-12)` is 1, so the left window is the window
-        # on which the cosine is less than 1 and the right window is `cnfine`.
+        # The two halves of the circle, each a little larger so that no root is lost;
+        # `cos(1e-12)` is 1 in double precision, so the left window is where cosine < 1.
         left = _gf_relx_cos(
             qn, "<", cos(1.0e-12), cnfine, run,
             ("Coordinate pass 1 of 6", "Coordinate pass 2 of 6")
@@ -223,9 +220,8 @@ function _gf_long(
     result = Window()
 
     if isabs
-        # The regions, from the one with the most extreme values. A region of the right
-        # half is searched with longitude, a region of the left half with right
-        # ascension.
+        # The regions, from the one with the most extreme values. A region of the right half
+        # is searched with longitude, of the left half with right ascension.
         if islon
             q2 = wndifd(top, right)
             q3 = wndifd(bot, right)
@@ -245,10 +241,8 @@ function _gf_long(
         while i <= 3 && !found
             region, uselon = regions[i]
             qp = uselon ? qlon : qra
-            # CSPICE passes the cosine of the coordinate as the value, with the test "is
-            # decreasing" of the coordinate itself (`zzgfcocg` with `zzgfcodc`): the
-            # candidate epochs are the local extrema of the coordinate, and the one with the
-            # most extreme cosine is taken. Kept, so that the window is that of CSPICE.
+            # CSPICE passes the cosine as the value with the "is decreasing" test of the
+            # coordinate (`zzgfcocg`, `zzgfcodc`). Kept, so the window is that of CSPICE.
             result = _gf_relx(
                 et -> _gf_cosvalue(qp, et), et -> _gf_decreasing(qp, et),
                 op, 0.0, 0.0, region, run, (_gf_pass(tmplat, total + 1), " "), "done."

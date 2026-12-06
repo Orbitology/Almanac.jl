@@ -1,8 +1,5 @@
-# The Almanac side of the PEPPER (https://github.com/jacobwilliams/pepper) comparison with
-# ANISE: the queries of `test/core/bench_anise.f90`, printed as `key|n|us per op|checksum`,
-# best of `ALMANAC_BENCH_RUNS` runs (default 7). Keys without a suffix call the exported
-# functions; `_ids` use the `KernelSet` and NAIF codes; `_table` evaluate a table.
-#     julia --project=benchmark benchmark/pepper.jl KERNEL_DIR
+# Almanac side of the PEPPER comparison with ANISE: `key|n|us per op|checksum`.
+#     julia --project=benchmark benchmark/pepper.jl KERNEL_DIR   (`ALMANAC_BENCH_RUNS`)
 
 using Almanac
 using LinearAlgebra, Printf

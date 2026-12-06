@@ -1,12 +1,8 @@
-# Bodies whose states come from functions of the program (ephemeris providers). A
-# provider enters the load list as a file with one SPK segment of the data type
-# `PROVIDER_DTYPE`, so every call that finds SPK segments (states, corrections, the
-# event searches, tables) uses it, with the priority of a file loaded at that moment.
+# Bodies whose states come from functions of the program (ephemeris providers). A provider
+# enters the load list as a file with one SPK segment of data type `PROVIDER_DTYPE`.
 
-# A provider function is stored as `Any`. `add_ephemeris!` and `add_frame!` make C function
-# pointers for `Float64` epochs from its type `F`, so a `juliac --trim=safe` program works
-# with providers. The pointers are valid in one process: `__init__` empties the tables by
-# `F`, and `_dynamic_call` remakes them.
+# A provider function is stored as `Any`; `add_ephemeris!` and `add_frame!` make C function
+# pointers for `Float64` epochs, valid in one process (`__init__` empties the tables).
 const _PROVIDER_JETS = (
     (Float64, 0), (Float64, 1), (Float64, 2), (Float64, 3),
     (Taylor{1, Float64}, 0), (Taylor{1, Float64}, 1),
@@ -126,8 +122,7 @@ not return six numbers.
 end
 
 # The jet of `provider_jet` with the function `f` of `p`. Where the type of `f` is not
-# inferred, every value is converted to `T` with an assertion, so that the jet has a
-# concrete type.
+# inferred, every value is converted to `T` with an assertion, for a concrete jet type.
 function _provider_jet(p::EphemerisProvider, f::F, et::T, ::Val{N}) where {F, T <: Real, N}
     if N <= 1
         s = f(et)
@@ -246,10 +241,10 @@ one of them.
 `f` can run on several threads at once, so it must not change shared data. It receives the
 epoch type of the call that reaches it: `Float64`, a `ForwardDiff.Dual` for a dual-number
 epoch, and a [Taylor number](@ref "Epoch types and thread safety") of this package from
-[`spkder`](@ref) for a geometric derivative of order 2 or more or a corrected derivative of
-order 1 or more. On a Taylor number `f` may use arithmetic, powers, `abs`, `sqrt`, `cbrt`,
-`hypot`, `exp`, `log` and their variants (`exp2`, `expm1`, `log10`, ...), and the
-trigonometric (in radians) and hyperbolic functions and their inverses, but no comparison.
+[`spkder`](@ref) for a derivative of order 1 or more. On a Taylor number `f` may use
+arithmetic, powers, `abs`, `sqrt`, `cbrt`, `hypot`, `exp`, `log` and their variants
+(`exp2`, `expm1`, `log10`, ...), and the trigonometric (in radians) and hyperbolic
+functions and their inverses, but no comparison.
 `f` may make calls on `ctx` for other bodies. A call for `body` at an epoch in `[t0, t1]`
 calls `f` again without end, and so ends in a `StackOverflowError`.
 

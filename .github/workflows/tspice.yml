@@ -18,8 +18,8 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'ext/**'
       - 'Project.toml'
-      - 'Manifest.toml'
       - 'test/Project.toml'
       - 'test/tspice/**'
       - '.github/workflows/tspice.yml'

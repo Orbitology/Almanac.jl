@@ -176,7 +176,7 @@ ill_alloc_sep(ks, et, c) = @allocated trgsep(ks, et, 301, "SPHERE", 10020, 10, "
             @test same_kind(() -> g_illumf(m, t, src, et, fix, cor, o, p), () -> illumf(ctx, m, t, src, et, fix, cor, o, p))
             src == "SUN" && @test same_kind(() -> g_ilumin(m, t, et, fix, cor, o, p), () -> ilumin(ctx, m, t, et, fix, cor, o, p))
         end
-        @test neo_kind(() -> ilumin(ctx, "ELLIPSOID", "MOON", et, "IAU_MOON", "LT", "EARTH", [1.0, 2.0])) == :badarg
+        @test alm_kind(() -> ilumin(ctx, "ELLIPSOID", "MOON", et, "IAU_MOON", "LT", "EARTH", [1.0, 2.0])) == :badarg
         # CSPICE accepts a source that is the target, and a method with an unused limb
         # keyword.
         for (m, src) in (("ELLIPSOID", "MOON"), ("TANGENT/ELLIPSOID", "SUN"))
@@ -269,6 +269,6 @@ ill_alloc_sep(ks, et, c) = @allocated trgsep(ks, et, 301, "SPHERE", 10020, 10, "
         for k in keys(st.d)
             @test st.d[k] < 1.0e-4
         end
-        @test neo_kind(() -> ilumin(ks, "DSK/UNPRIORITIZED", 301, ForwardDiff.Dual(1.0e8, 1.0), 10020, "LT", 399, sp)) == :notsupported
+        @test alm_kind(() -> ilumin(ks, "DSK/UNPRIORITIZED", 301, ForwardDiff.Dual(1.0e8, 1.0), 10020, "LT", 399, sp)) == :notsupported
     end
 end
