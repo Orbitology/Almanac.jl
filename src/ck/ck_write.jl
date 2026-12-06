@@ -114,11 +114,11 @@ mini-segment `mini` if `mini > 0`), is zero.
         who::AbstractString, flat::Vector{Float64}, a::Int, i::Int, mini::Int = 0
     )
     (flat[a] == 0.0 && flat[a + 1] == 0.0 && flat[a + 2] == 0.0 && flat[a + 3] == 0.0) &&
-        _ck_zero_quat(who, i, mini)
+        _ck_write_zeroquat(who, i, mini)
     return nothing
 end
 
-@noinline _ck_zero_quat(who, i, mini) = throw(
+@noinline _ck_write_zeroquat(who, i, mini) = throw(
     SpiceError(
         :zeroquaternion, "$who: the quaternion at index $i" *
             (mini > 0 ? " within mini-segment $mini" : "") * " has magnitude zero"

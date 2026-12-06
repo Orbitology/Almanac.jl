@@ -477,7 +477,7 @@ end
             "predecessor than its negative"
     )
 )
-@noinline _ck_zeroquat() = throw(
+@noinline _ck_read_zeroquat() = throw(
     SpiceError(
         :dividebyzero,
         "the interpolated quaternion of a CK segment has magnitude zero"
@@ -563,7 +563,7 @@ in the number type of `t` and the quaternion is normalized. `av` is zero unless
         q = primal(mags) == 0.0 ? (z, z, z, z) : (s1 / mags, s2 / mags, s3 / mags, s4 / mags)
     else
         # `vsclg_` by the reciprocal of the norm, which must not be zero
-        primal(mags) == 0.0 && _ck_zeroquat()
+        primal(mags) == 0.0 && _ck_read_zeroquat()
         r = 1.0 / mags
         q = (r * s1, r * s2, r * s3, r * s4)
     end
